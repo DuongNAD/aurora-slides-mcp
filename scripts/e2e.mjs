@@ -1551,6 +1551,29 @@ try {
   );
   st = await stepLint([{ lines: "5" }], { file: undefined, lines: undefined, code: "a = 1\nb = 2", lang: "python" });
   ok("lint: an inline code step past the last line is flagged", st.valid && /step 1 lines "5" are outside the code \(lines 1-2\)/.test(st.text));
+
+  // Check 6: a quiz about a function of a quoted file must show that code
+  writeFileSync(join(STEP_LINT_DIR, "tinh.py"), "def tinh_tong(a, b):\n    return a + b\n", "utf8");
+  const quizLint = (quiz) =>
+    call("aurora_create_deck", {
+      deck: {
+        title: "Quiz code",
+        slides: [
+          { type: "code", title: "Mã", file: "tinh.py", lines: "1-2" },
+          { type: "quiz", question: "`tinh_tong(2, 3)` trả về gì?", options: ["5", "23"], answer: 0, explanation: "Cộng hai số.", ...quiz },
+        ],
+      },
+      dir: STEP_LINT_DIR,
+      dryRun: true,
+    }).then((x) => ({ valid: !x.isError, text: textOf(x) }));
+  let qz = await quizLint({});
+  ok(
+    "lint: a quiz naming a quoted function without code gets a 'shows no code' note",
+    qz.valid && /question is about `tinh_tong` but shows no code[^\n]*"file": "tinh\.py", "lines": "1-/.test(qz.text),
+    qz.text.split("\n").find((l) => l.includes("shows no code")),
+  );
+  qz = await quizLint({ code: { file: "tinh.py", lines: "1-2" } });
+  ok("lint: a quiz with code gets no 'shows no code' note", qz.valid && !qz.text.includes("shows no code"));
 } catch (e) {
   failed++;
   console.log(`FAIL unexpected: ${e?.stack ?? e}`);

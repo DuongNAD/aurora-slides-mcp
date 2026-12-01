@@ -158,8 +158,45 @@ function codeStepLint(s: Extract<Slide, { type: "code" }>, where: string, dir?: 
   return out;
 }
 
+/** Functions and classes defined in the files the deck quotes: name → { file, line }. */
+function quotedDefinitions(deck: Deck, dir?: string): Map<string, { file: string; line: number }> {
+  const files = new Set<string>();
+  for (const s of deck.slides) {
+    const spec = (s.type === "code" || s.type === "predict" ? s : (s as { code?: unknown }).code) as { file?: string } | undefined;
+    if (spec && typeof spec === "object" && spec.file) files.add(spec.file);
+  }
+  const defs = new Map<string, { file: string; line: number }>();
+  for (const file of files) {
+    if (!dir && !isAbsolute(file)) continue;
+    try {
+      const abs = isAbsolute(file) ? file : resolve(dir!, file);
+      if (statSync(abs).size >= 1_000_000) continue;
+      readFileSync(abs, "utf8")
+        .split(/\r?\n/)
+        .forEach((row, k) => {
+          const m = /^\s*(?:export\s+)?(?:async\s+)?(?:def|class|function)\s+([A-Za-z_]\w*)/.exec(row);
+          if (m && !defs.has(m[1]!)) defs.set(m[1]!, { file, line: k + 1 });
+        });
+    } catch {
+      /* unreadable file: the render step already warns about it */
+    }
+  }
+  return defs;
+}
+
+/** A function or class from the quoted files that a quiz names in `code` spans (or as a snake_case word). */
+function quizCodeRef(text: string, defs: Map<string, { file: string; line: number }>): string | undefined {
+  const spans = [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]!).join(" ");
+  for (const name of defs.keys()) {
+    const re = new RegExp(`(^|[^\\w])${name}(?![\\w])`);
+    if (re.test(spans) || (name.includes("_") && re.test(text))) return name;
+  }
+  return undefined;
+}
+
 export function lintDeck(deck: Deck, dir?: string): string[] {
   const out: string[] = [];
+  const defs = deck.slides.some((s) => s.type === "quiz" && !s.code) ? quotedDefinitions(deck, dir) : new Map<string, { file: string; line: number }>();
   const ids = new Map<string, number>();
   const at = (i: number, s: Slide) => `slide ${i + 1} (${s.type})`;
   const words = (t: string | undefined) => wordCount(t);
@@ -226,6 +263,15 @@ export function lintDeck(deck: Deck, dir?: string): string[] {
         });
         if (!s.explanation && !s.options.some((o) => typeof o !== "string" && o.explain))
           out.push(`${where}: add an "explanation" so a wrong answer still teaches something.`);
+        if (!s.code && defs.size) {
+          const ref = quizCodeRef([s.question, ...s.options.map((o) => (typeof o === "string" ? o : o.text))].join(" "), defs);
+          if (ref) {
+            const d = defs.get(ref)!;
+            out.push(
+              `${where}: the question is about \`${ref}\` but shows no code, so the learner cannot read it; add "code": {"file": "${d.file}", "lines": "${d.line}-<last line>"} to the quiz (it replaces image/icon).`,
+            );
+          }
+        }
         break;
       case "flashcards":
         s.cards.forEach((c, k) => {
