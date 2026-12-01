@@ -308,6 +308,7 @@ Teaching rules:
 - When the deck language is not English, introduce technical terms in that language with the English term in parentheses on
   first use: "lục lạp (chloroplast)".
 - Wrong answers must teach: give quiz `explanation` and per-option `explain`.
+- A question about code shows that code: when a quiz names a function, variable or line of the lesson's files, add `"code": {"file", "lines"}` to the quiz slide so the learner reads it beside the options.
 - Spread active recall: some check (quiz, cloze, flashcards, exercise, order, match, sort) every 5–7 slides.
 - Natural language: write as a good teacher speaks the deck language, not as a translation. For Vietnamese: correct diacritics,
   no mixed-up tones.

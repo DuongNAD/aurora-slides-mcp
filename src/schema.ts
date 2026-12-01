@@ -377,6 +377,9 @@ const QuizSlide = z.strictObject({
   explanation: optMd("Shown after answering"),
   image: ImageSchema.optional(),
   icon: IconSchema.optional(),
+  code: CodeObject.optional().describe(
+    "Code the question is about, shown beside it (quote with file + lines). Use it whenever the question names a function, variable or line from the lesson's code; it takes the place of image/icon.",
+  ),
 });
 
 const FlashcardsSlide = z.strictObject({

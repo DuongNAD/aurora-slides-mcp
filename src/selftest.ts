@@ -34,6 +34,15 @@ export async function selfTestDeck(dir: string, theme = "aurora"): Promise<Recor
     0,
     { ...quote, id: "code-rel", title: "Bước đếm từ dòng trích", steps: [{ lines: "1" }, { lines: "4-5" }, { lines: "6" }] },
     { ...quote, id: "code-abs", title: "Bước theo số dòng của file", steps: [{ lines: "2" }, { lines: "7-8" }, { lines: "9" }] },
+    {
+      type: "quiz",
+      id: "quiz-code",
+      question: "Sau đoạn code bên cạnh, `line4` bằng bao nhiêu?",
+      options: ["4", "3", "5"],
+      answer: 0,
+      explanation: "Dòng 4 gán 4 cho line4.",
+      code: { file: LINES_FIXTURE, lines: "2-7" },
+    },
   );
   return deck;
 }
@@ -127,6 +136,22 @@ const SCRIPT = String.raw`(async () => {
           if (m) scaleVal = parseFloat(m[1]);
         }
         check("trace iframe scaled", scaleVal >= 1.2, "iframe scale: " + scaleVal);
+      }
+    }
+    if (s.type === "quiz") {
+      const sl = document.querySelector(".slide.on");
+      if (sl && sl.classList.contains("has-code") && !sl._qcTested) {
+        sl._qcTested = true;
+        A.settle();
+        const win = sl.querySelector(".qz-media .window.code");
+        const rows = win ? win.querySelectorAll(".code-pre .ln").length : 0;
+        const r = win ? win.getBoundingClientRect() : null;
+        const sr = sl.getBoundingClientRect();
+        check(
+          "quiz shows its code beside the question",
+          rows === 6 && r && r.width > sr.width * 0.3 && r.right <= sr.right + 1 && r.bottom <= sr.bottom + 1,
+          rows + " lines, " + (r ? Math.round(r.width) + "x" + Math.round(r.height) + " in " + Math.round(sr.width) + "x" + Math.round(sr.height) : "no window"),
+        );
       }
     }
     if (s.type === "quiz") {

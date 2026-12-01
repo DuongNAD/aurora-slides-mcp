@@ -205,7 +205,7 @@ export const CATALOG: Record<SlideType, CatalogEntry> = {
     },
   },
   quiz: {
-    use: "Multiple choice (2–6 options) with instant feedback and an explanation; scores feed the summary ring. Several correct answers → checkbox mode. Keys 1–6 answer.",
+    use: "Multiple choice (2–6 options) with instant feedback and an explanation; scores feed the summary ring. Several correct answers → checkbox mode. Keys 1–6 answer. A question about the lesson's code (it names a function, variable or line) must show that code: add `code` {file, lines}, which replaces image/icon.",
     example: {
       type: "quiz",
       question: "Khí nào được giải phóng trong pha sáng?",

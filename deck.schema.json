@@ -5726,6 +5726,41 @@
                 "type": "string",
                 "minLength": 1,
                 "description": "Iconify id \"prefix:name\" — e.g. \"ph:atom-duotone\", \"solar:leaf-bold-duotone\", \"fluent-emoji:seedling\", \"logos:python\""
+              },
+              "code": {
+                "description": "Code the question is about, shown beside it (quote with file + lines). Use it whenever the question names a function, variable or line from the lesson's code; it takes the place of image/icon.",
+                "type": "object",
+                "properties": {
+                  "lang": {
+                    "description": "python, javascript, typescript, java, c, cpp, csharp, go, rust, sql, html, css, bash, json, yaml… (defaults from file extension when file is used, otherwise text)",
+                    "type": "string"
+                  },
+                  "code": {
+                    "description": "Source code string",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "file": {
+                    "description": "Path relative to the deck folder, or absolute",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "lines": {
+                    "description": "1-based line ranges to quote, e.g. \"129-161\" or \"129-140,147-161\" (default: whole file)",
+                    "type": "string",
+                    "pattern": "^\\s*\\d+(\\s*-\\s*\\d+)?(\\s*,\\s*\\d+(\\s*-\\s*\\d+)?)*\\s*$"
+                  },
+                  "dedent": {
+                    "default": true,
+                    "description": "Remove common leading indentation from quoted lines (default true)",
+                    "type": "boolean"
+                  },
+                  "filename": {
+                    "description": "Window title, e.g. main.py (defaults to file basename when file is used)",
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [

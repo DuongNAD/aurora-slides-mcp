@@ -1057,12 +1057,15 @@ const layouts: Layouts = {
     for (const k of correct) if (k >= opts.length) warn(c, `Quiz answer index ${k} is out of range on slide ${slideNo(c)} (options are 0-based).`);
     if (!correct.size) warn(c, `Quiz on slide ${slideNo(c)} has no correct answer; set "answer" (0-based) or mark an option with correct:true.`);
     const multi = correct.size > 1;
-    const im = imgOf(c, s.image, "landscape");
-    const media = im
-      ? figure(c, im, "rounded", "qz-fig", 240, "zoom")
-      : s.icon
-        ? heroIconHtml(c, s.icon, "big-ic", 240, 0.5, "qz-icon", s.motion)
-        : "";
+    // Code the question is about wins over image/icon: a question on code is unreadable without it.
+    const im = s.code ? undefined : imgOf(c, s.image, "landscape");
+    const media = s.code
+      ? codeWindow(c, s.code, 300, { w: 860, h: 760 })
+      : im
+        ? figure(c, im, "rounded", "qz-fig", 240, "zoom")
+        : s.icon
+          ? heroIconHtml(c, s.icon, "big-ic", 240, 0.5, "qz-icon", s.motion)
+          : "";
     const eb = s.eyebrow ?? `${c.t.question}${c.quizTotal > 1 ? ` ${c.quizNo}/${c.quizTotal}` : ""}`;
     const qd = 60 + 120 + wordsDur(s.question);
     const list = opts
@@ -1079,7 +1082,7 @@ const layouts: Layouts = {
       `<button class="qz-retry" type="button" hidden>${esc(c.t.tryAgain)}</button></div>`;
     const expl = s.explanation ? `<div class="qz-expl">${blk(c, s.explanation)}</div>` : "";
     return {
-      cls: `${media ? "with-media" : ""} n-${opts.length}${multi ? " multi" : ""}`,
+      cls: `${media || s.code ? "with-media" : ""}${s.code ? " has-code" : ""} n-${opts.length}${multi ? " multi" : ""}`,
       html:
         `<div class="quiz" data-quiz="${c.quizNo}"${multi ? ' data-multi="1"' : ""}${correct.size ? "" : ' data-poll="1"'}>` +
         `<div class="qz-main"><header class="sl-head">${eyebrow(c, eb, 0)}${heading(c, s.question, "h2 qz-q", 60)}</header>` +
