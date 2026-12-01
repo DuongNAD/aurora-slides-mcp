@@ -1528,6 +1528,29 @@ try {
     "lint: predict slide with filename terminal does not get 'code is typed in' note",
     !r.isError && !textOf(r).includes("code is typed in"),
   );
+
+  // Check 5: code step lines must name quoted file lines or count from the excerpt (1 = first quoted line)
+  const STEP_LINT_DIR = join(base, "e2e", "step_lint_deck");
+  mkdirSync(STEP_LINT_DIR, { recursive: true });
+  writeFileSync(join(STEP_LINT_DIR, "steps.js"), Array.from({ length: 10 }, (_, k) => `const line${k + 1} = ${k + 1};`).join("\n") + "\n", "utf8");
+  const stepLint = (steps, extra = {}) =>
+    call("aurora_create_deck", {
+      deck: { title: "Step lines", slides: [{ type: "code", title: "Mã", file: "steps.js", lines: "2-4,7-9", steps, ...extra }] },
+      dir: STEP_LINT_DIR,
+      dryRun: true,
+    }).then((x) => ({ valid: !x.isError, text: textOf(x) }));
+  let st = await stepLint([{ lines: "1" }, { lines: "4-5" }, { lines: "6" }]);
+  ok("lint: code steps counted from the excerpt give no step-lines note", st.valid && !st.text.includes("nothing will be highlighted"));
+  st = await stepLint([{ lines: "2" }, { lines: "7-8" }, { lines: "9" }]);
+  ok("lint: code steps with file line numbers give no step-lines note", st.valid && !st.text.includes("nothing will be highlighted"));
+  st = await stepLint([{ lines: "2" }, { lines: "30" }]);
+  ok(
+    "lint: a code step outside both numberings is flagged",
+    st.valid && /step 2 lines "30" match neither the quoted file lines \(2-4,7-9\) nor the excerpt counted from 1 \(1-6\)/.test(st.text),
+    st.text.split("\n").find((l) => l.includes("nothing will be highlighted")),
+  );
+  st = await stepLint([{ lines: "5" }], { file: undefined, lines: undefined, code: "a = 1\nb = 2", lang: "python" });
+  ok("lint: an inline code step past the last line is flagged", st.valid && /step 1 lines "5" are outside the code \(lines 1-2\)/.test(st.text));
 } catch (e) {
   failed++;
   console.log(`FAIL unexpected: ${e?.stack ?? e}`);

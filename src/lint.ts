@@ -5,7 +5,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import { plain } from "./markup.js";
-import { titleOf } from "./render.js";
+import { quotedLineNumbers, resolveStepLines, titleOf } from "./render.js";
 import { detectScene, resolveDeckScene } from "./scenes.js";
 import type { Course, Deck, Slide } from "./schema.js";
 import { wordCount } from "./util.js";
@@ -119,6 +119,45 @@ function pythonQuotes(deck: Deck, dir?: string): PyQuote[] {
   return out;
 }
 
+/** Number of lines in a file, or undefined when it cannot be read. */
+function fileLineCount(file: string, dir?: string): number | undefined {
+  if (!dir && !isAbsolute(file)) return undefined;
+  try {
+    const abs = isAbsolute(file) ? file : resolve(dir!, file);
+    if (statSync(abs).size >= 1_000_000) return undefined;
+    return readFileSync(abs, "utf8").replace(/\r\n/g, "\n").split("\n").length;
+  } catch {
+    return undefined; // unreadable file: the render step already warns about it
+  }
+}
+
+/** Code steps whose lines match neither the quoted file lines nor the excerpt's own 1..N numbering. */
+function codeStepLint(s: Extract<Slide, { type: "code" }>, where: string, dir?: string): string[] {
+  const out: string[] = [];
+  const steps = s.steps ?? [];
+  // Line numbers the window shows: the quoted file lines, else 1..N for inline code or a whole file.
+  let shown = s.file ? quotedLineNumbers(s.lines) : undefined;
+  if (!shown) {
+    const n = s.code ? s.code.replace(/\s+$/, "").split("\n").length : s.file ? fileLineCount(s.file, dir) : undefined;
+    if (!n) return out;
+    shown = Array.from({ length: n }, (_, k) => k + 1);
+  }
+  const quotesExcerpt = !!(s.file && s.lines);
+  resolveStepLines(
+    steps.map((st) => st.lines),
+    quotesExcerpt ? shown : undefined,
+  ).forEach((r, k) => {
+    const raw = steps[k]!.lines;
+    if (r.lines.length > 0 && r.lines.every((l) => shown!.includes(l))) return;
+    out.push(
+      quotesExcerpt
+        ? `${where}: step ${k + 1} lines "${raw}" match neither the quoted file lines (${s.lines}) nor the excerpt counted from 1 (1-${shown!.length}); nothing will be highlighted. Count from the first quoted line or use the file's line numbers.`
+        : `${where}: step ${k + 1} lines "${raw}" are outside the code (lines 1-${shown!.length}); nothing will be highlighted.`,
+    );
+  });
+  return out;
+}
+
 export function lintDeck(deck: Deck, dir?: string): string[] {
   const out: string[] = [];
   const ids = new Map<string, number>();
@@ -169,6 +208,7 @@ export function lintDeck(deck: Deck, dir?: string): string[] {
           if (lines.length > 18) out.push(`${where}: ${lines.length} lines of code; ≤ 18 stays readable. Show the essential part and link the rest.`);
           if (longest > 72) out.push(`${where}: longest code line is ${longest} chars; wrap to ≤ 60 so the font stays large.`);
         }
+        if (s.steps?.length) out.push(...codeStepLint(s, where, dir));
         break;
       }
       case "bento":
