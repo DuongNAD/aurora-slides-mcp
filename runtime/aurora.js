@@ -1222,12 +1222,13 @@
     updateBackdropDrift();
     const bdEl = doc.querySelector(".backdrops");
     if (bdEl && next) {
+      // The renderer decides (a quiz or split showing code is dense too); the type rule is for older decks.
       const type = next.dataset.type;
-      const hero = (type === "title" || type === "section" || type === "statement" || type === "quote")
+      const hero = next.dataset.hero || ((type === "title" || type === "section" || type === "statement" || type === "quote")
         ? "1"
         : (type === "code" || type === "table" || type === "notebook" || type === "diagram" || type === "chart" || type === "predict" || type === "exercise")
         ? "dense"
-        : "0";
+        : "0");
       bdEl.dataset.hero = hero;
     }
     transition(from === target ? null : prev, next, fwd, !!o.instant);

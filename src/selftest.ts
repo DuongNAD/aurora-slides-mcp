@@ -152,6 +152,7 @@ const SCRIPT = String.raw`(async () => {
           rows === 6 && r && r.width > sr.width * 0.3 && r.right <= sr.right + 1 && r.bottom <= sr.bottom + 1,
           rows + " lines, " + (r ? Math.round(r.width) + "x" + Math.round(r.height) + " in " + Math.round(sr.width) + "x" + Math.round(sr.height) : "no window"),
         );
+        check("quiz with code dims the scene like a code slide", bdContainer && bdContainer.dataset.hero === "dense", bdContainer ? bdContainer.dataset.hero : "");
       }
     }
     if (s.type === "quiz") {

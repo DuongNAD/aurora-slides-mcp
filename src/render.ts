@@ -1881,6 +1881,13 @@ export function titleOf(s: Slide): string {
   }
 }
 
+/** Dense slides dim the scene's decoration; a slide that shows a code window counts, whatever its type. */
+function isDenseSlide(s: Slide): boolean {
+  if (["code", "table", "notebook", "diagram", "chart", "predict", "exercise"].includes(s.type)) return true;
+  const code = (s as { code?: unknown }).code;
+  return (s.type === "quiz" || s.type === "split") && !!code && typeof code === "object";
+}
+
 function renderSlide(c: Ctx, s: Slide, i: number): string {
   c.slideIndex = i;
   c.domId = `s-${s.id ?? i + 1}`;
@@ -1906,7 +1913,7 @@ function renderSlide(c: Ctx, s: Slide, i: number): string {
   const acc = accentParts(s.accent ?? (s.theme ? undefined : c.deck.accent));
   const label = plain(titleOf(s));
   const isHero = ["title", "section", "statement", "quote"].includes(s.type);
-  const isDense = ["code", "table", "notebook", "diagram", "chart", "predict", "exercise"].includes(s.type);
+  const isDense = isDenseSlide(s);
   const hero = isHero ? "1" : isDense ? "dense" : "0";
   const attrs =
     ` id="${esc(c.domId)}" class="slide t-${s.type}${r.cls ? ` ${r.cls.trim()}` : ""}" data-i="${i}" data-type="${s.type}" data-hero="${hero}"` +
@@ -2200,7 +2207,7 @@ export async function renderDeck(deck: Deck, opts: RenderOptions = {}): Promise<
   const s0 = deck.slides[0];
   const s0Type = s0?.type ?? "title";
   const isHero = ["title", "section", "statement", "quote"].includes(s0Type);
-  const isDense = ["code", "table", "notebook", "diagram", "chart", "predict", "exercise"].includes(s0Type);
+  const isDense = s0 ? isDenseSlide(s0) : false;
   const initialHero = isHero ? "1" : isDense ? "dense" : "0";
 
   const o = deck.options ?? {};
