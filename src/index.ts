@@ -26,7 +26,7 @@ import {
 import { appDir, errMsg, VERSION } from "./util.js";
 import { lintDeck } from "./lint.js";
 import { loadProgressEvents, summarizeProgress } from "./progress.js";
-import { selfTest } from "./selftest.js";
+import { selfTest, selfTestDeck } from "./selftest.js";
 import { notifySmartDrive } from "./smartdrive.js";
 
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
@@ -880,7 +880,7 @@ async function cli(cmd: string, argv: string[]): Promise<number> {
     case "selftest": {
       let p = deckPaths(target ?? join(appDir("showcase"), "selftest"));
       if (!target) {
-        const b = await buildDeck(showcaseDeck(typeof opt.theme === "string" ? opt.theme : "aurora"), p);
+        const b = await buildDeck(await selfTestDeck(p.dir, typeof opt.theme === "string" ? opt.theme : "aurora"), p);
         if (!b.ok) throw new Error(summarize(b));
         p = b.paths;
       }

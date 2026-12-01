@@ -549,6 +549,52 @@ function expandLines(spec: string): number[] {
   return [...out].sort((x, y) => x - y);
 }
 
+/** File line numbers a `lines` spec quotes, in the order the code window shows them (gaps skipped). */
+export function quotedLineNumbers(lines?: string): number[] | undefined {
+  let ranges: LineRange[] | undefined;
+  try {
+    ranges = parseLineRanges(lines);
+  } catch {
+    return undefined;
+  }
+  return ranges?.flatMap((r) => Array.from({ length: r.end - r.start + 1 }, (_, k) => r.start + k));
+}
+
+export type StepLineMode = "absolute" | "relative" | "none";
+
+/**
+ * Lines a code step highlights, as the numbers the code window renders (data-l).
+ * A slide quoting `file` + `lines` renders the file's own line numbers, but authors often count from the
+ * excerpt instead (1 = first quoted line). One convention per slide: when some step names a line the
+ * excerpt does not show and every step fits 1..N (N quoted lines), all steps are read as relative.
+ * Otherwise each step is kept if it names quoted lines, read as relative if only that fits, or kept as
+ * written ("none": nothing will be highlighted; lint warns).
+ */
+export function resolveStepLines(steps: string[], quoted?: number[]): Array<{ lines: number[]; mode: StepLineMode }> {
+  const raw = steps.map(expandLines);
+  if (!quoted?.length) return raw.map((lines) => ({ lines, mode: "absolute" }));
+  const shown = new Set(quoted);
+  const isAbs = (ls: number[]) => ls.length > 0 && ls.every((l) => shown.has(l));
+  const isRel = (ls: number[]) => ls.length > 0 && ls.every((l) => l >= 1 && l <= quoted.length);
+  const slideRel = !raw.every(isAbs) && raw.every(isRel);
+  return raw.map((ls) => {
+    if (slideRel || (!isAbs(ls) && isRel(ls))) return { lines: ls.map((l) => quoted[l - 1]!), mode: "relative" };
+    return { lines: ls, mode: isAbs(ls) ? "absolute" : "none" };
+  });
+}
+
+/** 40,41,42,44 → "40-42,44" */
+function compactLines(ls: number[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < ls.length; i++) {
+    let j = i;
+    while (j + 1 < ls.length && ls[j + 1] === ls[j]! + 1) j++;
+    out.push(j > i ? `${ls[i]}-${ls[j]}` : `${ls[i]}`);
+    i = j;
+  }
+  return out.join(",");
+}
+
 function codeWindow(
   c: Ctx,
   spec: CodeSpec,
@@ -851,11 +897,14 @@ const layouts: Layouts = {
     const win = codeWindow(c, s, h.d, { w: side ? 1080 : 1640, h: h.html ? 720 : 860 });
     let sideHtml = "";
     if (s.steps?.length) {
+      // Steps may count from the first quoted line; the window renders file line numbers.
+      const resolved = resolveStepLines(s.steps.map((st) => st.lines), s.file ? quotedLineNumbers(s.lines) : undefined);
       sideHtml = `<ol class="cw-steps">${s.steps
-        .map(
-          (st, k) =>
-            `<li class="cw-step" data-step="${k + 1}" data-lines="${expandLines(st.lines).join(" ")}"><span class="cw-n">${k + 1}</span><div class="cw-t">${st.text ? inl(c, st.text) : `${esc(c.t.line)} ${esc(st.lines)}`}</div></li>`,
-        )
+        .map((st, k) => {
+          const r = resolved[k]!;
+          const label = r.mode === "relative" ? compactLines(r.lines) : st.lines;
+          return `<li class="cw-step" data-step="${k + 1}" data-lines="${r.lines.join(" ")}"><span class="cw-n">${k + 1}</span><div class="cw-t">${st.text ? inl(c, st.text) : `${esc(c.t.line)} ${esc(label)}`}</div></li>`;
+        })
         .join("")}</ol>`;
     } else if (s.text) sideHtml = `<div class="cw-text"${A("rise", h.d + 300)}>${blk(c, s.text)}</div>`;
     return {

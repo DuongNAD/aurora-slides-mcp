@@ -2,13 +2,40 @@
  * Drives a built deck in headless Chrome like a learner would (keyboard
  * navigation, builds, quiz, flashcards, overview) and reports runtime errors.
  */
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { withPage } from "./browser.js";
+import { showcaseDeck } from "./catalog.js";
 
 export interface SelfTestReport {
   ok: boolean;
   checks: Array<{ name: string; ok: boolean; detail?: string }>;
   logs: string[];
+}
+
+/** File quoted by the line-numbering slides: each line names its own number. */
+const LINES_FIXTURE = "selftest-lines.js";
+const LINES_TEXT = Array.from({ length: 10 }, (_, k) => `const line${k + 1} = ${k + 1};`).join("\n") + "\n";
+
+/**
+ * The showcase plus two code slides quoting the same excerpt (lines 2-4 and 7-9 of a fixture file):
+ * one writes step lines from the excerpt (1 = first quoted line), the other with file line numbers.
+ * Both must highlight the same lines; the excerpt overlaps 1..N, so per-step guessing would fail.
+ */
+export async function selfTestDeck(dir: string, theme = "aurora"): Promise<Record<string, unknown>> {
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, LINES_FIXTURE), LINES_TEXT);
+  const deck = showcaseDeck(theme) as { slides: Array<Record<string, unknown>> };
+  const quote = { type: "code", file: LINES_FIXTURE, lines: "2-4,7-9", source: "Selftest" };
+  const at = deck.slides.findIndex((s) => s.type === "code") + 1;
+  deck.slides.splice(
+    at,
+    0,
+    { ...quote, id: "code-rel", title: "Bước đếm từ dòng trích", steps: [{ lines: "1" }, { lines: "4-5" }, { lines: "6" }] },
+    { ...quote, id: "code-abs", title: "Bước theo số dòng của file", steps: [{ lines: "2" }, { lines: "7-8" }, { lines: "9" }] },
+  );
+  return deck;
 }
 
 const SCRIPT = String.raw`(async () => {
@@ -25,6 +52,9 @@ const SCRIPT = String.raw`(async () => {
   let testedHeroDense = false;
   let testedHero0 = false;
   let testedSceneNone = false;
+  const codeMiss = [];
+  const codeHl = {};
+  let codeSteps = 0;
   const seen = [];
   let guard = 0;
   let last = A.state();
@@ -44,6 +74,16 @@ const SCRIPT = String.raw`(async () => {
     if (!testedSceneNone && (s.type === "notebook" || s.type === "anchors")) {
       testedSceneNone = true;
       check("slide with scene none renders no scn", curBd && !curBd.querySelector(".scn"));
+    }
+    if (s.type === "code") {
+      const sl = document.querySelector(".slide.on");
+      const cur = sl && sl.querySelector(".cw-step.cur");
+      if (cur && cur.dataset.lines) {
+        codeSteps++;
+        const hl = Array.from(sl.querySelectorAll(".code-pre .ln.hl")).map((l) => l.dataset.l + ":" + l.textContent.trim());
+        if (!hl.length) codeMiss.push("slide " + s.slide + " step " + s.step + " (data-lines " + cur.dataset.lines + ")");
+        codeHl[sl.id + "@" + s.step] = hl.join(" | ");
+      }
     }
     if (s.type === "notebook") {
       const sl = document.querySelector(".slide.on");
@@ -310,6 +350,16 @@ const SCRIPT = String.raw`(async () => {
     last = n;
   }
   check("reached the last slide with all builds", A.state().slide === A.total, JSON.stringify(A.state()));
+  if (codeSteps) check("every code step highlights a line", codeMiss.length === 0, codeMiss.length ? codeMiss.join("; ") : codeSteps + " steps");
+  if (document.getElementById("s-code-rel")) {
+    const want = ["2:const line2 = 2;", "7:const line7 = 7; | 8:const line8 = 8;", "9:const line9 = 9;"];
+    const got = [1, 2, 3].map((k) => [codeHl["s-code-rel@" + k], codeHl["s-code-abs@" + k]]);
+    check(
+      "relative and absolute code steps highlight the same file lines",
+      got.every(([rel, abs], k) => rel === want[k] && abs === want[k]),
+      JSON.stringify(got),
+    );
+  }
   const sum = document.querySelector(".slide.on .sm-got");
   if (sum) check("summary shows the quiz score", +sum.textContent >= 1, sum.textContent);
   A.prev(); await wait(120); A.prev(); await wait(120);
