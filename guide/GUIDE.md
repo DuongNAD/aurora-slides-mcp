@@ -256,7 +256,7 @@ Quote verbatim from real source files:
 - `file`: path relative to the deck folder (e.g. `"quang_hop.py"`) or absolute.
 - `lines`: 1-based inclusive range or comma-separated ranges (e.g. `"129-161"` or `"129-140,147-161"`). Defaults to the entire file (warns if >40 lines). Non-contiguous ranges insert a gap row (`⋯`).
 - `dedent`: boolean (default `true`), removes common leading indentation of the cut lines.
-- `steps`: `[{"lines": "147-151", "text": "..."}]` refers to real source line numbers to highlight and explain lines one by one.
+- `steps`: `[{"lines": "147-151", "text": "..."}]` highlights and explains lines one by one. Use the file's own line numbers (the ones in the gutter), or count from the first quoted line (`"1"` = first line of the excerpt, gap rows not counted); keep one convention per slide. A step that fits neither gets a lint note, because nothing would be highlighted.
 - `lang` and `filename` default automatically from the file extension and basename.
 - Missing files or out-of-bounds line ranges produce build warnings and render an error card on the slide without failing the build.
 

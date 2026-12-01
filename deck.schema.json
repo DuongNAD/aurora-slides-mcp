@@ -3817,7 +3817,7 @@
                     "lines": {
                       "type": "string",
                       "pattern": "^\\s*\\d+(\\s*-\\s*\\d+)?(\\s*,\\s*\\d+(\\s*-\\s*\\d+)?)*\\s*$",
-                      "description": "Lines to highlight, e.g. \"2-4,7\""
+                      "description": "Lines to highlight, e.g. \"2-4,7\". With `file` + `lines`, count from the first quoted line (1 = first line of the excerpt, gaps skipped) or use the file's own line numbers shown in the gutter; keep one convention per slide."
                     },
                     "text": {
                       "description": "Explanation shown while these lines are highlighted",

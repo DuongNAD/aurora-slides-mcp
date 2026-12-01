@@ -115,7 +115,7 @@ export const CATALOG: Record<SlideType, CatalogEntry> = {
     },
   },
   code: {
-    use: "macOS-style code window with Xcode-like highlighting. ≤ 18 lines, ≤ 60 columns. `steps` walk through lines with explanations; `output` shows a terminal pane. For Python from a file, follow it with a trace slide built with Mira.",
+    use: "macOS-style code window with Xcode-like highlighting. ≤ 18 lines, ≤ 60 columns. `steps` walk through lines with explanations: with `file` + `lines`, step lines count from the first quoted line (1 = first line of the excerpt) or use the file's own line numbers shown in the gutter, one convention per slide. `output` shows a terminal pane. For Python from a file, follow it with a trace slide built with Mira.",
     example: {
       type: "code",
       eyebrow: "Mô phỏng",

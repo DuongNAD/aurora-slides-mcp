@@ -260,7 +260,9 @@ const CodeStep = z.strictObject({
   lines: z
     .string()
     .regex(/^\s*\d+(\s*-\s*\d+)?(\s*,\s*\d+(\s*-\s*\d+)?)*\s*$/, 'lines like "1-3,5"')
-    .describe('Lines to highlight, e.g. "2-4,7"'),
+    .describe(
+      'Lines to highlight, e.g. "2-4,7". With `file` + `lines`, count from the first quoted line (1 = first line of the excerpt, gaps skipped) or use the file\'s own line numbers shown in the gutter; keep one convention per slide.',
+    ),
   text: optMd("Explanation shown while these lines are highlighted"),
 });
 
