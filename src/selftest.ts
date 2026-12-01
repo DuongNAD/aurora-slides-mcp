@@ -152,7 +152,15 @@ const SCRIPT = String.raw`(async () => {
           rows === 6 && r && r.width > sr.width * 0.3 && r.right <= sr.right + 1 && r.bottom <= sr.bottom + 1,
           rows + " lines, " + (r ? Math.round(r.width) + "x" + Math.round(r.height) + " in " + Math.round(sr.width) + "x" + Math.round(sr.height) : "no window"),
         );
-        check("quiz with code dims the scene like a code slide", bdContainer && bdContainer.dataset.hero === "dense", bdContainer ? bdContainer.dataset.hero : "");
+        const scn = document.querySelector(".backdrops .bd.on .scn");
+        const fade = scn ? parseFloat(getComputedStyle(scn).transitionDuration) * 1000 : 0;
+        if (scn) await wait(fade + 120);
+        const op = scn ? +getComputedStyle(scn).opacity : 0;
+        check(
+          "quiz with code steps the scene back behind its code",
+          bdContainer && bdContainer.dataset.hero === "code" && op <= 0.1,
+          (bdContainer ? bdContainer.dataset.hero : "") + ", scene opacity " + op,
+        );
       }
     }
     if (s.type === "quiz") {

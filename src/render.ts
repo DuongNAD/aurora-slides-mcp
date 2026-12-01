@@ -1881,11 +1881,18 @@ export function titleOf(s: Slide): string {
   }
 }
 
-/** Dense slides dim the scene's decoration; a slide that shows a code window counts, whatever its type. */
-function isDenseSlide(s: Slide): boolean {
-  if (["code", "table", "notebook", "diagram", "chart", "predict", "exercise"].includes(s.type)) return true;
+/**
+ * How loud the scene behind a slide is (data-hero): "1" hero slides, "dense" content-heavy slides dim it,
+ * "code" nearly hides it where a quiz or split puts a code window in the media column, so scene
+ * decoration (the "code" scene draws a fake editor there) never competes with the real code.
+ */
+function heroOf(s: Slide | undefined): "1" | "dense" | "code" | "0" {
+  if (!s) return "1";
+  if (["title", "section", "statement", "quote"].includes(s.type)) return "1";
   const code = (s as { code?: unknown }).code;
-  return (s.type === "quiz" || s.type === "split") && !!code && typeof code === "object";
+  if ((s.type === "quiz" || s.type === "split") && !!code && typeof code === "object") return "code";
+  if (["code", "table", "notebook", "diagram", "chart", "predict", "exercise"].includes(s.type)) return "dense";
+  return "0";
 }
 
 function renderSlide(c: Ctx, s: Slide, i: number): string {
@@ -1912,9 +1919,7 @@ function renderSlide(c: Ctx, s: Slide, i: number): string {
   if (c.mode === "collect") return "";
   const acc = accentParts(s.accent ?? (s.theme ? undefined : c.deck.accent));
   const label = plain(titleOf(s));
-  const isHero = ["title", "section", "statement", "quote"].includes(s.type);
-  const isDense = isDenseSlide(s);
-  const hero = isHero ? "1" : isDense ? "dense" : "0";
+  const hero = heroOf(s);
   const attrs =
     ` id="${esc(c.domId)}" class="slide t-${s.type}${r.cls ? ` ${r.cls.trim()}` : ""}" data-i="${i}" data-type="${s.type}" data-hero="${hero}"` +
     ` data-theme="${theme}" data-tone="${tone}" data-bd="${bd}"${acc.attr}${acc.style ? ` style="${acc.style}"` : ""}` +
@@ -2204,11 +2209,7 @@ export async function renderDeck(deck: Deck, opts: RenderOptions = {}): Promise<
   ]);
   if (!css || !js) c.warnings.push("Runtime assets are missing; run `node scripts/build.mjs` in the Aurora Slides folder.");
 
-  const s0 = deck.slides[0];
-  const s0Type = s0?.type ?? "title";
-  const isHero = ["title", "section", "statement", "quote"].includes(s0Type);
-  const isDense = s0 ? isDenseSlide(s0) : false;
-  const initialHero = isHero ? "1" : isDense ? "dense" : "0";
+  const initialHero = heroOf(deck.slides[0]);
 
   const o = deck.options ?? {};
   const cfg = {

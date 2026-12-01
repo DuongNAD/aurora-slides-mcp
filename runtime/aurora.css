@@ -361,6 +361,11 @@ html[data-tone="light"] .grain { opacity: .035; filter: invert(1); }
 .bd-clone[data-hero="dense"] .scn,
 .slide[data-hero="dense"] .bd-clone .scn { opacity: .3; }
 
+/* A quiz or split showing real code: the scene steps back almost entirely. */
+.backdrops[data-hero="code"] .scn,
+.bd-clone[data-hero="code"] .scn,
+.slide[data-hero="code"] .bd-clone .scn { opacity: .06; }
+
 .backdrops[data-hero="0"] .scn,
 .bd-clone[data-hero="0"] .scn,
 .slide[data-hero="0"] .bd-clone .scn { opacity: .55; }
