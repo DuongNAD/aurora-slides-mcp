@@ -1606,6 +1606,22 @@ try {
   ok("lint: anchors without recall still get the 'No memory palace' note", nl.valid && nl.text.includes("No memory palace"));
   nl = await noteLint([...filler, { ...anchors, recall: true }]);
   ok("lint: anchors with recall close the memory loop (no 'No memory palace' note)", nl.valid && !nl.text.includes("No memory palace") && !nl.text.includes("No recall"));
+
+  // Check 9: words written without a space ("**bold**,") stay on one line in word-by-word text
+  const GLUE_DIR = join(base, "e2e", "glue_deck");
+  r = await call("aurora_create_deck", {
+    deck: { title: "Glue", slides: [{ type: "statement", text: "Cần một **MCPServer**, vài hàm có **type hint + docstring**, và (`decorator`)." }] },
+    dir: GLUE_DIR,
+  });
+  const glueHtml = readFileSync(join(GLUE_DIR, "index.html"), "utf8");
+  ok(
+    "markup: bold followed by a comma is joined in one non-wrapping span",
+    !r.isError && glueHtml.includes('<span class="wj"><strong><span class="w">MCPServer</span></strong><span class="w">,</span></span>'),
+  );
+  ok(
+    "markup: words inside a joined bold run can still wrap",
+    glueHtml.includes('<span class="wj"><strong><span class="w">type</span><span class="ws"> </span><span class="w">hint</span><span class="ws"> </span><span class="w">+</span><span class="ws"> </span><span class="w">docstring</span></strong><span class="w">,</span></span>'),
+  );
 } catch (e) {
   failed++;
   console.log(`FAIL unexpected: ${e?.stack ?? e}`);

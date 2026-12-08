@@ -167,50 +167,78 @@ function parse(src: string, o: MarkupOptions): Node[] {
   return out;
 }
 
-const wrapWords = (s: string): string =>
-  s
-    .split(/(\s+)/)
-    .map((part) => (part === "" ? "" : /^\s+$/.test(part) ? " " : `<span class="w">${esc(part)}</span>`))
-    .join("");
+/**
+ * Word mode: every word is an inline-block <span class="w">, and the browser may break a line between two
+ * inline-blocks even when no space separates them. Pieces written without a space between them ("**bold**,",
+ * "(`code`)", "Sin **đ**i") are therefore joined in one <span class="wj"> that does not wrap inside.
+ */
+type Piece = { h: string } | { sp: true } | { br: true };
 
-function render(nodes: Node[], words: boolean, o: MarkupOptions = {}): string {
+function joinPieces(pieces: Piece[]): string {
   let html = "";
-  for (const n of nodes) {
-    switch (n.k) {
-      case "text":
-        html += words ? wrapWords(n.v) : esc(n.v);
-        break;
-      case "br":
-        html += "<br>";
-        break;
-      case "raw":
-        html += words ? `<span class="w wi">${n.html}</span>` : n.html;
-        break;
-      case "blank":
-        if (o.cloze?.input) {
-          const maxLen = Math.max(...n.alts.map((a) => a.length));
-          const w = Math.max(4, maxLen);
-          const altsStr = n.alts.join("|");
-          const ariaLbl = `${o.cloze.ariaLabel || "Ô trống"} ${n.step}`;
-          html += `<span class="cz-blank-wrap"><input class="cz-in" data-ans="${esc(n.v)}" data-alt="${esc(altsStr)}" aria-label="${esc(ariaLbl)}" style="width:${w}ch" autocomplete="off" spellcheck="false" autocapitalize="off"><span class="cz-mark" aria-hidden="true"></span><span class="cz-fb" aria-live="polite"></span></span>`;
-        } else {
-          html += `<span class="blank" data-step="${n.step}" tabindex="0" role="button" aria-label="Hiện đáp án"><span class="b-ans">${esc(n.v)}</span></span>`;
-        }
-        break;
-      case "tag": {
-        // Gradient and marker runs stay atomic so the gradient/sweep is continuous.
-        const atomic = n.tag === "grad" || n.tag === "mark";
-        const inner = render(n.kids, words && !atomic, o);
-        let el: string;
-        if (n.tag === "grad") el = `<span class="grad">${inner}</span>`;
-        else if (n.tag === "a") el = `<a href="${esc(n.href)}" target="_blank" rel="noopener">${inner}</a>`;
-        else el = `<${n.tag}>${inner}</${n.tag}>`;
-        html += words && atomic ? `<span class="w wi">${el}</span>` : el;
-        break;
-      }
+  let run: string[] = [];
+  const flush = () => {
+    if (run.length === 1) html += run[0];
+    // Inside the joined span only the spaces between the words of a nested run (a bold phrase) may wrap.
+    else if (run.length > 1) html += `<span class="wj">${run.join("").replace(/<\/span> <span class="w/g, '</span><span class="ws"> </span><span class="w')}</span>`;
+    run = [];
+  };
+  for (const p of pieces) {
+    if ("h" in p) run.push(p.h);
+    else {
+      flush();
+      html += "sp" in p ? " " : "<br>";
     }
   }
+  flush();
   return html;
+}
+
+function render(nodes: Node[], words: boolean, o: MarkupOptions = {}): string {
+  if (words) {
+    const pieces: Piece[] = [];
+    for (const n of nodes) {
+      if (n.k === "text") {
+        for (const part of n.v.split(/(\s+)/)) {
+          if (part === "") continue;
+          pieces.push(/^\s+$/.test(part) ? { sp: true } : { h: `<span class="w">${esc(part)}</span>` });
+        }
+      } else if (n.k === "br") pieces.push({ br: true });
+      else pieces.push({ h: renderOne(n, true, o) });
+    }
+    return joinPieces(pieces);
+  }
+  return nodes.map((n) => renderOne(n, false, o)).join("");
+}
+
+function renderOne(n: Node, words: boolean, o: MarkupOptions): string {
+  switch (n.k) {
+    case "text":
+      return esc(n.v);
+    case "br":
+      return "<br>";
+    case "raw":
+      return words ? `<span class="w wi">${n.html}</span>` : n.html;
+    case "blank":
+      if (o.cloze?.input) {
+        const maxLen = Math.max(...n.alts.map((a) => a.length));
+        const w = Math.max(4, maxLen);
+        const altsStr = n.alts.join("|");
+        const ariaLbl = `${o.cloze.ariaLabel || "Ô trống"} ${n.step}`;
+        return `<span class="cz-blank-wrap"><input class="cz-in" data-ans="${esc(n.v)}" data-alt="${esc(altsStr)}" aria-label="${esc(ariaLbl)}" style="width:${w}ch" autocomplete="off" spellcheck="false" autocapitalize="off"><span class="cz-mark" aria-hidden="true"></span><span class="cz-fb" aria-live="polite"></span></span>`;
+      }
+      return `<span class="blank" data-step="${n.step}" tabindex="0" role="button" aria-label="Hiện đáp án"><span class="b-ans">${esc(n.v)}</span></span>`;
+    case "tag": {
+      // Gradient and marker runs stay atomic so the gradient/sweep is continuous.
+      const atomic = n.tag === "grad" || n.tag === "mark";
+      const inner = render(n.kids, words && !atomic, o);
+      let el: string;
+      if (n.tag === "grad") el = `<span class="grad">${inner}</span>`;
+      else if (n.tag === "a") el = `<a href="${esc(n.href)}" target="_blank" rel="noopener">${inner}</a>`;
+      else el = `<${n.tag}>${inner}</${n.tag}>`;
+      return words && atomic ? `<span class="w wi">${el}</span>` : el;
+    }
+  }
 }
 
 /** Inline markup (titles, labels, one-liners). */

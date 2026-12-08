@@ -715,6 +715,9 @@ html[lang^="vi"] .h2 { line-height: 1.16; }
 }
 .w { display: inline-block; }
 .w.wi { display: inline; }
+/* Words written without a space between them ("**bold**,") stay on one line; the spaces of a bold run (.ws) still wrap. */
+.wj { white-space: nowrap; }
+.wj .ws { white-space: normal; }
 .katex { font-size: 1.04em; }
 .math-err { color: var(--red); font-family: var(--mono); }
 
