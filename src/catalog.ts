@@ -458,7 +458,7 @@ export const CATALOG: Record<SlideType, CatalogEntry> = {
     },
   },
   predict: {
-    use: "Predict-then-run: the learner writes a prediction, runs the code in the slide's terminal, then compares. Typed-in output is a simulation; for Python files prefer a Mira trace; use predict for output you cannot trace.",
+    use: "Predict-then-run: the learner writes a prediction, runs the code in the slide's terminal, then compares. Typed-in output is a simulation; for Python files prefer a Mira trace; use predict for output you cannot trace, and say in \"source\" when the output is a real capture.",
     example: {
       type: "predict",
       eyebrow: "Dự đoán kết quả",

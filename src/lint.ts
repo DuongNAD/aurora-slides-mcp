@@ -194,6 +194,13 @@ function quizCodeRef(text: string, defs: Map<string, { file: string; line: numbe
   return undefined;
 }
 
+/** Window titles that name a shell or its output, not a source file: typed-in commands are expected there. */
+const SHELL_LABEL = /^(terminal|console|shell|output|stdout|powershell|pwsh|windows powershell|bash|zsh|sh|cmd|command prompt|cli)$/i;
+const typedIn = (filename: string | undefined, file: string | undefined): boolean => !!filename && !file && !SHELL_LABEL.test(filename.trim());
+
+/** A predict slide's "source" that says the output was captured from a real run (as the lint note asks). */
+const REAL_RUN = /\b(real|actual|captured|recorded)\b|\bstdout\b|chạy thật|kết quả thật|output thật|đầu ra thật|\.(txt|log|out)\b/i;
+
 export function lintDeck(deck: Deck, dir?: string): string[] {
   const out: string[] = [];
   const defs = deck.slides.some((s) => s.type === "quiz" && !s.code) ? quotedDefinitions(deck, dir) : new Map<string, { file: string; line: number }>();
@@ -227,8 +234,8 @@ export function lintDeck(deck: Deck, dir?: string): string[] {
         });
         break;
       case "split":
-        if (s.code?.filename && !s.code?.file) {
-          out.push(`Slide ${i + 1} shows "${s.code.filename}" but the code is typed in; use "file" + "lines" so the slide quotes the real file verbatim.`);
+        if (typedIn(s.code?.filename, s.code?.file)) {
+          out.push(`Slide ${i + 1} shows "${s.code?.filename}" but the code is typed in; use "file" + "lines" so the slide quotes the real file verbatim.`);
         }
         if (words(s.text) > 60) out.push(`${where}: paragraph has ${words(s.text)} words; ≤ 45 keeps the slide airy (move depth into notes).`);
         break;
@@ -236,7 +243,7 @@ export function lintDeck(deck: Deck, dir?: string): string[] {
         if (words(s.quote) > 35) out.push(`${where}: quote has ${words(s.quote)} words; trim to the memorable part.`);
         break;
       case "code": {
-        if (s.filename && !s.file) {
+        if (typedIn(s.filename, s.file)) {
           out.push(`Slide ${i + 1} shows "${s.filename}" but the code is typed in; use "file" + "lines" so the slide quotes the real file verbatim.`);
         }
         if (s.code) {
@@ -304,18 +311,18 @@ export function lintDeck(deck: Deck, dir?: string): string[] {
         });
         break;
       case "exercise":
-        if (s.code?.filename && !s.code?.file) {
-          out.push(`Slide ${i + 1} shows "${s.code.filename}" but the code is typed in; use "file" + "lines" so the slide quotes the real file verbatim.`);
+        if (typedIn(s.code?.filename, s.code?.file)) {
+          out.push(`Slide ${i + 1} shows "${s.code?.filename}" but the code is typed in; use "file" + "lines" so the slide quotes the real file verbatim.`);
         }
         if (!s.solution?.length && !s.answer) out.push(`${where}: add "solution" steps or an "answer" so the learner can check their work.`);
         if (words(s.problem) > 60) out.push(`${where}: problem statement has ${words(s.problem)} words; keep it ≤ 45 or move data into code/table.`);
         break;
       case "predict":
-        if (s.filename && !s.file && !/^(terminal|console|shell|output|stdout)$/i.test(s.filename)) {
+        if (typedIn(s.filename, s.file)) {
           out.push(`Slide ${i + 1} shows "${s.filename}" but the code is typed in; use "file" + "lines" so the slide quotes the real file verbatim.`);
         }
-        if (s.command && /\.py\b/.test(s.command) && !deck.slides.some((x) => x.type === "trace")) {
-          out.push(`${where}: the output is typed in by hand, so it is a simulation. Record the real run with Mira (mira_record { file, script: true } → mira_build → "trace" slide) or paste real stdout and say so in "source".`);
+        if (s.command && /\.py\b/.test(s.command) && !REAL_RUN.test(s.source ?? "") && !deck.slides.some((x) => x.type === "trace")) {
+          out.push(`${where}: the output is typed in by hand, so it is a simulation. Record the real run with Mira (mira_record { file, script: true } → mira_build → "trace" slide) or paste real stdout and say so in "source" (e.g. "Chạy thật 08/12/2026, ket_qua.txt" or "real run").`);
         }
         if (words(s.question) > 60) out.push(`${where}: question has ${words(s.question)} words; keep it ≤ 45 or move data into code.`);
         if (words(s.explain) > 80) out.push(`${where}: explanation has ${words(s.explain)} words; keep it concise and focused on the core mechanism.`);
@@ -425,12 +432,14 @@ export function lintDeck(deck: Deck, dir?: string): string[] {
   const anchorTypes = ["palace", "anchors", "analogy", "mnemonic"];
   if (n >= 10 && !deck.slides.some((s) => anchorTypes.includes(s.type)))
     out.push('No memory anchors: after the theory, tie the key ideas to something familiar with "palace" (a route through a known place), "anchors" (one vivid picture per idea), "analogy" or "mnemonic" (topic "memory").');
-  if (n >= 12 && !types.has("palace"))
+  const anchorsRecall = deck.slides.some((s) => s.type === "anchors" && (s as { recall?: boolean }).recall);
+  // Anchors with a recall pass already close the memory loop; the palace is one option, not a requirement.
+  if (n >= 12 && !types.has("palace") && !anchorsRecall)
     out.push('No memory palace: turn the lesson\'s key ordered list (4-9 ideas) into a "palace" walk through a place the learner knows (aurora_guide topic "memory").');
   const learnPalaces = deck.slides.filter((s) => s.type === "palace" && s.mode !== "recall");
   if (learnPalaces.length && !deck.slides.some((s) => s.type === "palace" && s.mode === "recall"))
     out.push(`Add a recall walk near the end: {"type": "palace", "from": "${(learnPalaces[0] as { id?: string }).id ?? "<id of the palace>"}", "mode": "recall"} (give the palace an id). Retrieval after a delay is what makes the anchors last.`);
-  if (n >= 12 && !types.has("palace") && !deck.slides.some((s) => s.type === "anchors" && (s as { recall?: boolean }).recall))
+  if (n >= 12 && !types.has("palace") && !anchorsRecall)
     out.push('No recall: end the practice with a recall walk (palace mode "recall") or anchors with recall: true.');
   const navCount = deck.slides.filter((s) => s.type === "title" || s.type === "agenda" || s.type === "section").length;
   if (n >= 10 && navCount / n > 0.25)

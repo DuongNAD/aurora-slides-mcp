@@ -1587,6 +1587,25 @@ try {
     textOf(r).split("\n").find((l) => l.includes("statement")),
   );
   ok("plain: the page <title> keeps snake_case", readFileSync(join(PLAIN_DIR, "index.html"), "utf8").includes("<title>Hàm count_open_tasks</title>"));
+
+  // Check 8: lint notes that used to fire on correct decks
+  const noteLint = (slides) =>
+    call("aurora_create_deck", { deck: { title: "Notes", slides }, dir: PY_LINT_DIR, dryRun: true }).then((x) => ({ valid: !x.isError, text: textOf(x) }));
+  let nl = await noteLint([{ type: "code", title: "Cài đặt", filename: "PowerShell", lang: "powershell", code: "pip install mcp" }]);
+  ok("lint: a typed-in PowerShell command gets no 'code is typed in' note", nl.valid && !nl.text.includes("code is typed in"));
+  nl = await noteLint([{ type: "code", title: "Mã", filename: "agent.py", lang: "python", code: "x = 1" }]);
+  ok("lint: a typed-in file name still gets the 'code is typed in' note", nl.valid && nl.text.includes("code is typed in"));
+  const pred = { type: "predict", title: "Chạy", question: "In ra gì?", command: "python agent.py", output: "42", explain: "In 42." };
+  nl = await noteLint([pred]);
+  ok("lint: predict output of a .py command without source is flagged as a simulation", nl.valid && nl.text.includes("typed in by hand"));
+  nl = await noteLint([{ ...pred, source: "Chạy thật 08/12/2026, ket_qua.txt dòng 1-3" }]);
+  ok("lint: predict output whose source says it is a real run is not flagged", nl.valid && !nl.text.includes("typed in by hand"));
+  const filler = Array.from({ length: 11 }, (_, k) => ({ type: "statement", text: `Ý số ${k + 1}.` }));
+  const anchors = { type: "anchors", title: "Hình ảnh", items: [{ term: "A", hook: "Một quả táo", meaning: "Chữ A" }, { term: "B", hook: "Một quả bóng", meaning: "Chữ B" }] };
+  nl = await noteLint([...filler, anchors]);
+  ok("lint: anchors without recall still get the 'No memory palace' note", nl.valid && nl.text.includes("No memory palace"));
+  nl = await noteLint([...filler, { ...anchors, recall: true }]);
+  ok("lint: anchors with recall close the memory loop (no 'No memory palace' note)", nl.valid && !nl.text.includes("No memory palace") && !nl.text.includes("No recall"));
 } catch (e) {
   failed++;
   console.log(`FAIL unexpected: ${e?.stack ?? e}`);
