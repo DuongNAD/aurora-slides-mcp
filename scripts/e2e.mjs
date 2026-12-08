@@ -1622,6 +1622,24 @@ try {
     "markup: words inside a joined bold run can still wrap",
     glueHtml.includes('<span class="wj"><strong><span class="w">type</span><span class="ws"> </span><span class="w">hint</span><span class="ws"> </span><span class="w">+</span><span class="ws"> </span><span class="w">docstring</span></strong><span class="w">,</span></span>'),
   );
+
+  // Check 10: code panes fit their box at runtime; the audit names the real capacity of a narrow pane
+  const FIT_DIR = join(base, "e2e", "fit_deck");
+  const narrow = (code) => ({ type: "predict", title: "Đoán", question: "In ra gì?", filename: "PowerShell", lang: "powershell", code, output: "ok", explain: "Vì vậy.", source: "real run" });
+  r = await call("aurora_create_deck", {
+    deck: { title: "Fit", slides: [narrow("& $py xem_server.py -m mcp_server_time"), narrow("python " + "x".repeat(113))] },
+    dir: FIT_DIR,
+  });
+  r = await call("aurora_audit", { dir: FIT_DIR });
+  const fitText = textOf(r);
+  const s1 = fitText.split(/\n(?=- slide )/).find((b) => b.startsWith("- slide 1 ")) ?? "";
+  const s2 = fitText.split(/\n(?=- slide )/).find((b) => b.startsWith("- slide 2 ")) ?? "";
+  ok("audit: a 39-char line in a narrow predict pane fits after the runtime shrinks the font", !r.isError && /Layout audit: 2 slides/.test(fitText) && !s1.includes("cut off"), s1.split("\n")[1]);
+  ok(
+    "audit: a 120-char line is reported with the pane's real capacity",
+    /ERROR Code in "PowerShell" is cut off even at 15px: its longest line has 120 chars but this code box fits about (\d+)\. Shorten lines to ≤ \1 chars/.test(s2),
+    s2.split("\n")[1],
+  );
 } catch (e) {
   failed++;
   console.log(`FAIL unexpected: ${e?.stack ?? e}`);

@@ -441,7 +441,7 @@ export const CATALOG: Record<SlideType, CatalogEntry> = {
     },
   },
   exercise: {
-    use: "Practice problem: statement (+ optional code/data), a timer to try alone first, then hints → worked solution steps → final answer, one per →. Order exercises easy → hard after the theory.",
+    use: "Practice problem: statement (+ optional code/data), a timer to try alone first, then hints → worked solution steps → final answer, one per →. Order exercises easy → hard after the theory. The code pane is about half the slide wide: keep its lines ≤ 40 columns or the font shrinks.",
     example: {
       type: "exercise",
       title: "Bài tập 1",
@@ -458,7 +458,7 @@ export const CATALOG: Record<SlideType, CatalogEntry> = {
     },
   },
   predict: {
-    use: "Predict-then-run: the learner writes a prediction, runs the code in the slide's terminal, then compares. Typed-in output is a simulation; for Python files prefer a Mira trace; use predict for output you cannot trace, and say in \"source\" when the output is a real capture.",
+    use: "Predict-then-run: the learner writes a prediction, runs the code in the slide's terminal, then compares. Typed-in output is a simulation; for Python files prefer a Mira trace; use predict for output you cannot trace, and say in \"source\" when the output is a real capture. The code pane is about half the slide wide: keep its lines ≤ 40 columns or the font shrinks.",
     example: {
       type: "predict",
       eyebrow: "Dự đoán kết quả",

@@ -1019,8 +1019,42 @@
       iframe.style.transform = "scale(" + k + ")";
     });
   }
+  // Code windows: the build guesses a font size from a nominal box, but split layouts (predict, exercise,
+  // quiz) are narrower. Shrink the font until the longest line fits, down to CODE_MIN_FS.
+  const CODE_MIN_FS = 15;
+  function fitCode(s) {
+    s.querySelectorAll(".code-pre").forEach((pre) => {
+      pre.style.removeProperty("font-size");
+      delete pre.dataset.fit;
+      if (!pre.clientWidth) return; // not laid out
+      const pad = parseFloat(getComputedStyle(pre).paddingRight) || 0;
+      let fs = parseFloat(getComputedStyle(pre).fontSize);
+      for (let i = 0; i < 8 && pre.scrollWidth > pre.clientWidth + 1 && fs > CODE_MIN_FS; i++) {
+        const ratio = (pre.clientWidth - pad) / Math.max(1, pre.scrollWidth - pad);
+        fs = Math.max(CODE_MIN_FS, Math.min(fs - 0.5, Math.floor(fs * ratio * 2) / 2));
+        pre.style.fontSize = fs + "px";
+        pre.dataset.fit = String(fs);
+      }
+    });
+  }
+  // Characters of the current code font that fit on one line of a code window, and the font size in px.
+  function codeCapacity(pre) {
+    const cs = getComputedStyle(pre);
+    const fs = parseFloat(cs.fontSize) || 1;
+    const ln = pre.querySelector(".ln");
+    const gutter = ln ? parseFloat(getComputedStyle(ln).paddingLeft) || 0 : 0;
+    const probe = doc.createElement("span");
+    probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
+    probe.textContent = "0".repeat(40);
+    pre.appendChild(probe);
+    const cw = probe.offsetWidth / 40;
+    probe.remove();
+    const room = pre.clientWidth - (parseFloat(cs.paddingRight) || 0) - gutter;
+    return { fs, cw, gutter, room, fit: cw > 0 ? Math.floor(room / cw) : 0 };
+  }
   function fitSlide(s) {
     if (s.dataset.type === "html") return;
+    fitCode(s);
     if (animating(s)) {
       fitTrace(s);
       return;
@@ -3127,8 +3161,22 @@
     for (const el of s.querySelectorAll(".card-in, .fc-face, .srs-face, .cmp-col, .pr-item, .qz-opt, .tb-wrap, .hs-list")) {
       if (el.scrollHeight > el.clientHeight + 2) issues.push({ level: "error", msg: "Text is clipped inside " + label(el) });
     }
-    const pre = s.querySelector(".code-pre");
-    if (pre && pre.scrollWidth > pre.clientWidth + 2) issues.push({ level: "error", msg: "Code lines are too long and get cut off; shorten lines (≤ 60 chars) or split." });
+    s.querySelectorAll(".code-pre").forEach((pre) => {
+      if (!pre.clientWidth) return;
+      const cut = pre.scrollWidth > pre.clientWidth + 2;
+      const shrunk = !!pre.dataset.fit;
+      if (!cut && !shrunk) return;
+      const cap = codeCapacity(pre);
+      const longest = Array.from(pre.querySelectorAll(".ln")).reduce((m, l) => Math.max(m, [...(l.textContent || "")].length), 0);
+      const name = (pre.closest(".window") && pre.closest(".window").querySelector(".win-title") || {}).textContent || "code";
+      if (cut) {
+        issues.push({ level: "error", msg: "Code in \"" + name + "\" is cut off even at " + Math.round(cap.fs) + "px: its longest line has " + longest + " chars but this code box fits about " + cap.fit + ". Shorten lines to ≤ " + cap.fit + " chars or split." });
+      } else if (cap.fs < 18) {
+        // Room and character width both scale with the font (the gutter is in em), so this is the fit at 18px.
+        const at18 = Math.floor((pre.clientWidth - (parseFloat(getComputedStyle(pre).paddingRight) || 0) - (cap.gutter * 18) / cap.fs) / ((cap.cw * 18) / cap.fs));
+        issues.push({ level: "warn", msg: "Code in \"" + name + "\" was shrunk to " + Math.round(cap.fs) + "px to fit (longest line " + longest + " chars). Lines of ≤ " + at18 + " chars keep it at 18px or more." });
+      }
+    });
     const dg = s.querySelector(".dg-svg > svg");
     if (dg) {
       const vb = dg.viewBox && dg.viewBox.baseVal;
