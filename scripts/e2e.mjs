@@ -1574,6 +1574,19 @@ try {
   );
   qz = await quizLint({ code: { file: "tinh.py", lines: "1-2" } });
   ok("lint: a quiz with code gets no 'shows no code' note", qz.valid && !qz.text.includes("shows no code"));
+
+  // Check 7: plain text (outline, aria labels, <title>) keeps snake_case and comparisons, strips only real markup
+  const PLAIN_DIR = join(base, "e2e", "plain_deck");
+  r = await call("aurora_create_deck", {
+    deck: { title: "Hàm `count_open_tasks`", slides: [{ type: "statement", text: "Gọi `count_open_tasks` khi a == b, _rất_ **nhanh**, với **kwargs" }] },
+    dir: PLAIN_DIR,
+  });
+  ok(
+    "plain: the outline keeps snake_case, == and **kwargs but drops _italic_ and **bold** marks",
+    !r.isError && textOf(r).includes("Gọi count_open_tasks khi a == b, rất nhanh, với **kwargs"),
+    textOf(r).split("\n").find((l) => l.includes("statement")),
+  );
+  ok("plain: the page <title> keeps snake_case", readFileSync(join(PLAIN_DIR, "index.html"), "utf8").includes("<title>Hàm count_open_tasks</title>"));
 } catch (e) {
   failed++;
   console.log(`FAIL unexpected: ${e?.stack ?? e}`);

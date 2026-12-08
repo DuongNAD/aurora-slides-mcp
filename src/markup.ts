@@ -18,7 +18,7 @@ export interface MarkupOptions {
 type Node =
   | { k: "text"; v: string }
   | { k: "br" }
-  | { k: "raw"; html: string }
+  | { k: "raw"; html: string; text: string }
   | { k: "blank"; v: string; alts: string[]; step: number }
   | { k: "tag"; tag: string; href?: string; kids: Node[] };
 
@@ -83,7 +83,7 @@ function parse(src: string, o: MarkupOptions): Node[] {
       const j = src.indexOf("`", i + 1);
       if (j > i + 1) {
         flush();
-        out.push({ k: "raw", html: `<code>${esc(src.slice(i + 1, j))}</code>` });
+        out.push({ k: "raw", html: `<code>${esc(src.slice(i + 1, j))}</code>`, text: src.slice(i + 1, j) });
         i = j + 1;
         continue;
       }
@@ -93,7 +93,7 @@ function parse(src: string, o: MarkupOptions): Node[] {
         const j = src.indexOf("$$", i + 2);
         if (j > i + 2) {
           flush();
-          out.push({ k: "raw", html: o.math(src.slice(i + 2, j), true) });
+          out.push({ k: "raw", html: o.math(src.slice(i + 2, j), true), text: src.slice(i + 2, j) });
           i = j + 2;
           continue;
         }
@@ -101,7 +101,7 @@ function parse(src: string, o: MarkupOptions): Node[] {
         const j = findInlineMathEnd(src, i);
         if (j > 0) {
           flush();
-          out.push({ k: "raw", html: o.math(src.slice(i + 1, j), false) });
+          out.push({ k: "raw", html: o.math(src.slice(i + 1, j), false), text: src.slice(i + 1, j) });
           i = j + 1;
           continue;
         }
@@ -236,15 +236,27 @@ export function block(src: string | undefined, o: MarkupOptions = {}): string {
     .join("");
 }
 
-/** Plain text (for alt text, titles in <title>, aria labels). */
+function textOf(nodes: Node[]): string {
+  let t = "";
+  for (const n of nodes) {
+    if (n.k === "text") t += n.v;
+    else if (n.k === "br") t += " ";
+    else if (n.k === "raw") t += n.text;
+    else if (n.k === "blank") t += n.v;
+    else t += textOf(n.kids);
+  }
+  return t;
+}
+
+/**
+ * Plain text (for alt text, titles in <title>, aria labels, the outline). Uses the same parser as the
+ * slides, so only real markup is removed: snake_case, a == b and **kwargs survive.
+ */
 export function plain(src: string | undefined): string {
   if (!src) return "";
-  return src
-    .replace(/\$\$?([^$]+)\$\$?/g, "$1")
-    .replace(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/(\*\*|==|\+\+|~~|\*|_|`)/g, "")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s*\n\s*/g, " ")
+  const nodes = parse(src, { math: () => "", cloze: { n: 0 } });
+  return textOf(nodes)
+    .replace(/<\/?[a-z][a-z0-9]*\b[^<>]*>/gi, "")
+    .replace(/\s+/g, " ")
     .trim();
 }
