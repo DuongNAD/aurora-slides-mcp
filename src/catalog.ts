@@ -458,7 +458,7 @@ export const CATALOG: Record<SlideType, CatalogEntry> = {
     },
   },
   predict: {
-    use: "Predict-then-run: the learner writes a prediction, runs the code in the slide's terminal, then compares. Typed-in output is a simulation; for Python files prefer a Mira trace; use predict for output you cannot trace, and say in \"source\" when the output is a real capture. The code pane is about half the slide wide: keep its lines ≤ 40 columns or the font shrinks.",
+    use: "Predict-then-run: the learner writes a prediction, runs the code in the slide's terminal, then compares. Typed-in output is a simulation; for Python files prefer a Mira trace; use predict for output you cannot trace, and say in \"source\" when the output is a real capture. Show what decides the output: when the code calls a function of the same file, quote that function (not only the caller) and name the inputs in \"question\". When inputs take different branches, follow the slide with a \"code\" slide that walks each input's path: one step per input whose \"lines\" list just the lines it runs (\"12,14\", \"16,18-19,21-22\"), taken from a real run. The code pane is about half the slide wide: keep its lines ≤ 40 columns or the font shrinks.",
     example: {
       type: "predict",
       eyebrow: "Dự đoán kết quả",

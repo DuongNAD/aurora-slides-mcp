@@ -313,6 +313,8 @@ Teaching rules:
 - Natural language: write as a good teacher speaks the deck language, not as a translation. For Vietnamese: correct diacritics,
   no mixed-up tones.
 - **Code slides need a trace**: when a deck quotes Python from a file, follow it with a Mira trace slide (mira_record → mira_build) so the learner steps through real execution rather than static text or simulated output.
+- **A prediction shows what decides it**: when a predict slide's code calls a function of the same file, quote that function (not only the caller) and name the inputs in `question`; the learner cannot predict code they cannot read.
+- **Walk each input's path** (code Mira cannot run: Java, C#, JavaScript…): when inputs take different branches, follow the predict slide with a `code` slide that quotes the function with one step per input, each step's `lines` listing just the lines that input runs (`"12,14"`, `"16,18-19,21-22"`). Take every path from a real run (a copy of the function that prints each branch, or a debugger) and say so in `source`.
 
 ## practice
 Hands-on practice interactions test comprehension and active recall with instant grading:

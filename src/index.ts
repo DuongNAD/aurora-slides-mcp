@@ -116,6 +116,7 @@ Rules
 - One idea per slide, short lines, varied layouts; the full explanation goes in "notes".
 - Processes, structures and overviews (flowcharts, mind maps, sequence, state, timelines…): a "diagram" slide with Mermaid code.
 - Code the learner has (a code slide quoting a file with \`file\` + \`lines\`) and algorithms the learner should watch run (loops, recursion, search, sorting, parsers, agent loops): run the real file with the Mira tools, never describe it from memory: mira_record { file, call } → mira_check → mira_build, then insert the "trace" slide it prints right after the code slide; its predictions flow into the progress log. Terminal output typed in by hand is a simulation: say so in \`source\`, or record it with Mira instead.
+- Code Mira cannot run (Java, C#, JavaScript…): a predict slide shows the function that decides the output, not only its caller, and names the inputs in the question; when inputs take different branches, the next slide is a "code" slide with one step per input that highlights just the lines it runs ("12,14", "16,18-19,21-22"), taken from a real run (a copy of the function that prints each branch, or a debugger).
 - LaTeX (\`$…$\`, notebook "= " lines, formula slides): one backslash per command, which JSON text writes as two (\\\\text, \\\\frac), never four. A doubled backslash is a line break in LaTeX: Aurora repairs it and says so in the build notes, but write it right.
 - Polaris outlines: follow <subject>/polaris/lessons/<lesson>.outline.md if present and cite sources in \`source\`.
 - ${PICTURE_RULE}
@@ -603,7 +604,7 @@ async function startMcp(): Promise<void> {
               "2. Theory, as one or more sections titled in the content language: short concept slides (statement, split, definition, formula, " +
                 "steps, compare, diagram…). After each block: memory anchors for its key ideas (a palace walk through a place the learner knows " +
                 "for an ordered list; anchors, analogy or mnemonic for separate terms), then a notebook slide with the 4–8 lines worth copying by hand.",
-              "3. Practice section: start practice with a Mira trace (mira_record → mira_build) for Python the learner has, or predict slides for other code, then exercise slides from easy to hard (time to try alone, hints, worked solution, answer), then quiz, cloze or " +
+              "3. Practice section: start practice with a Mira trace (mira_record → mira_build) for Python the learner has, or for other code predict slides that show the function deciding the output, each followed by a code slide walking every input's path, then exercise slides from easy to hard (time to try alone, hints, worked solution, answer), then quiz, cloze or " +
                 "flashcards, and the recall walk of the palace.",
               "4. Closing: a summary slide with 3–6 takeaways.",
               "",

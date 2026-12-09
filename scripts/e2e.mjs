@@ -1640,6 +1640,64 @@ try {
     /ERROR Code in "PowerShell" is cut off even at 15px: its longest line has 120 chars but this code box fits about (\d+)\. Shorten lines to ≤ \1 chars/.test(s2),
     s2.split("\n")[1],
   );
+
+  // Check 11: a prediction shows the function that decides it, and branching code gets a walk through each input's path
+  const PATH_DIR = join(base, "e2e", "path_lint_deck");
+  mkdirSync(PATH_DIR, { recursive: true });
+  writeFileSync(
+    join(PATH_DIR, "Gate.java"),
+    [
+      "public class Gate {",
+      "  static int check(String h) {",
+      '    if (h == null || !h.startsWith("Bearer ")) {',
+      "      return 401; // no token",
+      "    }",
+      "    return 200;",
+      "  }",
+      "",
+      "  public static void main(String[] args) {",
+      "    System.out.println(check(null));",
+      '    System.out.println(check("Bearer x"));',
+      "  }",
+      "}",
+    ].join("\n"),
+    "utf8",
+  );
+  writeFileSync(
+    join(PATH_DIR, "Plain.java"),
+    'public class Plain {\n  static int check(int x) {\n    return x;\n  }\n\n  public static void main(String[] args) {\n    int x = 1; // check(x) is not called\n    System.out.println("check(" + (x + 1) + ")");\n  }\n}\n',
+    "utf8",
+  );
+  writeFileSync(join(PATH_DIR, "tinh.py"), "def tinh_tong(a, b):\n    if a > b:\n        return a\n    return a + b\n\nprint(tinh_tong(2, 3))\n", "utf8");
+  const pathLint = (slides) =>
+    call("aurora_create_deck", { deck: { title: "Path", slides }, dir: PATH_DIR, dryRun: true }).then((x) => ({ valid: !x.isError, text: textOf(x) }));
+  const gate = (lines, extra = {}) => ({ type: "predict", title: "Đoán", question: "In ra gì?", file: "Gate.java", lines, output: "401\n200", explain: "Vì vậy.", source: "real run", ...extra });
+  let pl = await pathLint([gate("9-12")]);
+  ok(
+    "lint: a predict slide that quotes only the caller is told to quote the function it calls",
+    pl.valid && /the code calls `check\(\)`, but its body \(Gate\.java lines 2-7\) is not on this slide[^\n]*"lines": "2-7"/.test(pl.text),
+    pl.text.split("\n").find((l) => l.includes("calls `check")),
+  );
+  pl = await pathLint([gate("2-7")]);
+  ok("lint: quoting the function itself removes the 'calls' note", pl.valid && !pl.text.includes("calls `check()`"));
+  ok(
+    "lint: a predict slide over branching code without a walk-through gets the path note",
+    pl.valid && /each input can take its own path through `check\(\)`[^\n]*Gate\.java lines 2-7/.test(pl.text),
+    pl.text.split("\n").find((l) => l.includes("own path")),
+  );
+  const walk = { type: "code", title: "Theo dấu", file: "Gate.java", lines: "2-7", steps: [{ lines: "3-4", text: "null: 401." }, { lines: "3,6", text: "Bearer: 200." }], source: "real run" };
+  pl = await pathLint([gate("2-7"), walk]);
+  ok("lint: a code slide walking each input right after the predict removes the path note", pl.valid && !pl.text.includes("own path"));
+  pl = await pathLint([gate("2-12")]);
+  ok("lint: quoting both the function and its caller drops the 'calls' note", pl.valid && !pl.text.includes("calls `check()`") && pl.text.includes("own path"));
+  pl = await pathLint([{ type: "predict", title: "Đoán", question: "In ra gì?", file: "Plain.java", lines: "6-9", output: "check(2)", explain: "x + 1.", source: "real run" }]);
+  ok("lint: straight-line code and names inside strings or comments give neither note", pl.valid && !pl.text.includes("calls `") && !pl.text.includes("own path"));
+  pl = await pathLint([{ type: "predict", title: "Đoán", question: "In ra gì?", file: "tinh.py", lines: "6", output: "5", explain: "2 + 3.", source: "real run" }]);
+  ok("lint: the 'calls' note works for Python (body found by indentation)", pl.valid && /calls `tinh_tong\(\)`, but its body \(tinh\.py lines 1-4\)/.test(pl.text));
+  pl = await pathLint([{ type: "predict", title: "Đoán", question: "In ra gì?", file: "tinh.py", lines: "1-4", output: "5", explain: "2 + 3.", source: "real run" }]);
+  ok("lint: branching Python gets no path note (Mira traces it)", pl.valid && !pl.text.includes("own path"));
+  pl = await pathLint([{ type: "quiz", question: "In ra gì?", options: ["401", "200"], answer: 0, explanation: "Không có Bearer.", code: { file: "Gate.java", lines: "10" } }]);
+  ok("lint: a quiz whose code calls a hidden function of the same file is flagged", pl.valid && /quiz code calls `check\(\)`[^\n]*"lines": "2-7"/.test(pl.text));
 } catch (e) {
   failed++;
   console.log(`FAIL unexpected: ${e?.stack ?? e}`);

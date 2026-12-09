@@ -194,6 +194,91 @@ function quizCodeRef(text: string, defs: Map<string, { file: string; line: numbe
   return undefined;
 }
 
+/** A function or method of a quoted source file, with the 1-based lines it spans. */
+interface FnDef {
+  name: string;
+  start: number;
+  end: number;
+  /** The body has a branch (if, switch, catch, loop…), so different inputs run different lines. */
+  branches: boolean;
+}
+
+interface SourceInfo {
+  abs: string;
+  rows: string[];
+  python: boolean;
+  defs: FnDef[];
+}
+
+/** Words that can look like `<type> <name>(` but begin a statement, not a definition. */
+const NOT_DEF = new Set([
+  "if", "else", "for", "foreach", "while", "do", "switch", "case", "catch", "try", "finally", "return", "new", "throw", "await",
+  "yield", "delete", "typeof", "sizeof", "using", "lock", "goto", "assert", "elif", "with", "print", "echo",
+]);
+
+/** `<modifiers> <type> <name>(` (Java, C#, C, C++) or `func|fn|fun|function <name>(` (Go, Rust, Kotlin, JavaScript). */
+const BRACE_DEF =
+  /^\s*(?:(?:public|private|protected|internal|static|final|abstract|synchronized|override|async|export|default|inline|virtual|extern|unsafe|native|pub(?:\([^)]*\))?)\s+)*(?:(?:func|fn|fun|function)\s+([A-Za-z_]\w*)|([A-Za-z_][\w<>[\],.?]*)\s*[*&]?\s+([A-Za-z_]\w*))\s*\(/;
+
+const BRANCH = /\b(?:if|else|switch|case|catch|except|while|for|foreach|elif|match)\b/;
+
+/** A source line without string literals and line comments, so braces, names and keywords inside them are ignored. */
+function codeOnly(row: string, python: boolean): string {
+  const noStrings = row.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, '""');
+  return python ? noStrings.replace(/#.*$/, "") : noStrings.replace(/\/\/.*$/, "");
+}
+
+/** Functions and methods of one source file: Python bodies end by indentation, the others by balanced braces. */
+function functionDefs(rows: string[], python: boolean): FnDef[] {
+  const out: FnDef[] = [];
+  const body = (from: number, to: number) => BRANCH.test(rows.slice(from + 1, to + 1).map((r) => codeOnly(r, python)).join("\n"));
+  rows.forEach((row, k) => {
+    if (python) {
+      const m = /^(\s*)(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/.exec(row);
+      if (!m) return;
+      const indent = m[1]!.length;
+      let end = k;
+      for (let j = k + 1; j < rows.length; j++) {
+        const r = rows[j]!;
+        if (!r.trim()) continue;
+        if (r.length - r.trimStart().length <= indent) break;
+        end = j;
+      }
+      out.push({ name: m[2]!, start: k + 1, end: end + 1, branches: body(k, end) });
+      return;
+    }
+    const m = BRACE_DEF.exec(codeOnly(row, false));
+    const name = m?.[1] ?? m?.[3];
+    if (!m || !name || NOT_DEF.has(name) || (m[2] && NOT_DEF.has(m[2]))) return;
+    let depth = 0;
+    let opened = false;
+    for (let j = k; j < rows.length; j++) {
+      for (const ch of codeOnly(rows[j]!, false)) {
+        if (ch === ";" && !opened) return; // a declaration or a call, not a body
+        if (ch === "{") {
+          depth++;
+          opened = true;
+        } else if (ch === "}" && opened && --depth === 0) {
+          out.push({ name, start: k + 1, end: j + 1, branches: body(k, j) });
+          return;
+        }
+      }
+      if (!opened && j - k >= 3) return; // no body opened within a few lines of the signature
+    }
+  });
+  return out;
+}
+
+/** The function of the same file that the shown lines call while none of its own lines are on the slide. */
+function hiddenCallee(src: SourceInfo, shown: number[]): FnDef | undefined {
+  const text = shown.map((n) => codeOnly(src.rows[n - 1] ?? "", src.python)).join("\n");
+  for (const d of src.defs) {
+    if (shown.some((n) => n >= d.start && n <= d.end)) continue;
+    if (new RegExp(`(?:^|[^\\w.]|\\b(?:self|this|cls)\\.)${d.name}\\s*\\(`, "m").test(text)) return d;
+  }
+  return undefined;
+}
+
 /** Window titles that name a shell or its output, not a source file: typed-in commands are expected there. */
 const SHELL_LABEL = /^(terminal|console|shell|output|stdout|powershell|pwsh|windows powershell|bash|zsh|sh|cmd|command prompt|cli)$/i;
 const typedIn = (filename: string | undefined, file: string | undefined): boolean => !!filename && !file && !SHELL_LABEL.test(filename.trim());
@@ -207,6 +292,32 @@ export function lintDeck(deck: Deck, dir?: string): string[] {
   const ids = new Map<string, number>();
   const at = (i: number, s: Slide) => `slide ${i + 1} (${s.type})`;
   const words = (t: string | undefined) => wordCount(t);
+  const sources = new Map<string, SourceInfo | null>();
+  const sourceOf = (file: string, lang?: string): SourceInfo | null => {
+    if (!dir && !isAbsolute(file)) return null;
+    const abs = isAbsolute(file) ? file : resolve(dir!, file);
+    if (!sources.has(abs)) {
+      let info: SourceInfo | null = null;
+      try {
+        if (statSync(abs).size < 1_000_000) {
+          const rows = readFileSync(abs, "utf8").replace(/\r\n/g, "\n").split("\n");
+          const python = /\.py$/i.test(abs) || lang === "python";
+          info = { abs, rows, python, defs: functionDefs(rows, python) };
+        }
+      } catch {
+        /* unreadable file: the render step already warns about it */
+      }
+      sources.set(abs, info);
+    }
+    return sources.get(abs) ?? null;
+  };
+  /** Lines a slide shows from its file: the quoted ranges, or every line when it quotes the whole file. */
+  const shownLines = (src: SourceInfo, lines?: string) => quotedLineNumbers(lines) ?? src.rows.map((_, k) => k + 1);
+  /** A code slide (or a Mira trace) within the next two slides that walks the same file step by step. */
+  const walkedAfter = (i: number, abs: string) =>
+    deck.slides
+      .slice(i + 1, i + 3)
+      .some((x) => x.type === "trace" || (x.type === "code" && !!x.file && (x.steps?.length ?? 0) >= 2 && sourceOf(x.file, x.lang)?.abs === abs));
 
   deck.slides.forEach((s, i) => {
     const where = at(i, s);
@@ -270,6 +381,15 @@ export function lintDeck(deck: Deck, dir?: string): string[] {
         });
         if (!s.explanation && !s.options.some((o) => typeof o !== "string" && o.explain))
           out.push(`${where}: add an "explanation" so a wrong answer still teaches something.`);
+        if (s.code?.file) {
+          const src = sourceOf(s.code.file, s.code.lang);
+          const hid = src && hiddenCallee(src, shownLines(src, s.code.lines));
+          if (hid) {
+            out.push(
+              `${where}: the quiz code calls \`${hid.name}()\`, but its body (${s.code.file} lines ${hid.start}-${hid.end}) is not shown, so the answer depends on code the learner cannot read; quote it in "code" ("lines": "${hid.start}-${hid.end}").`,
+            );
+          }
+        }
         if (!s.code && defs.size) {
           const ref = quizCodeRef([s.question, ...s.options.map((o) => (typeof o === "string" ? o : o.text))].join(" "), defs);
           if (ref) {
@@ -323,6 +443,27 @@ export function lintDeck(deck: Deck, dir?: string): string[] {
         }
         if (s.command && /\.py\b/.test(s.command) && !REAL_RUN.test(s.source ?? "") && !deck.slides.some((x) => x.type === "trace")) {
           out.push(`${where}: the output is typed in by hand, so it is a simulation. Record the real run with Mira (mira_record { file, script: true } → mira_build → "trace" slide) or paste real stdout and say so in "source" (e.g. "Chạy thật 08/12/2026, ket_qua.txt" or "real run").`);
+        }
+        if (s.file) {
+          const src = sourceOf(s.file, s.lang);
+          if (src) {
+            const shown = shownLines(src, s.lines);
+            const hid = hiddenCallee(src, shown);
+            if (hid) {
+              out.push(
+                `${where}: the code calls \`${hid.name}()\`, but its body (${s.file} lines ${hid.start}-${hid.end}) is not on this slide, so the learner predicts without seeing what decides the output. ` +
+                  `Quote the function itself ("lines": "${hid.start}-${hid.end}") and name the inputs in "question", then walk each input through it on the next slide.`,
+              );
+            }
+            const fn = src.python ? undefined : src.defs.find((d) => d.branches && shown.includes(d.start));
+            if (fn && !walkedAfter(i, src.abs)) {
+              out.push(
+                `${where}: each input can take its own path through \`${fn.name}()\` (it branches), but no slide shows which lines run. ` +
+                  `Add a "code" slide right after it quoting ${s.file} lines ${fn.start}-${fn.end} with one step per input; a step's "lines" can list just the lines that input runs ("12,14" or "16,18-19,21-22"). ` +
+                  `Take every path from a real run (a copy of the function that prints each branch, or a debugger) and say so in "source".`,
+              );
+            }
+          }
         }
         if (words(s.question) > 60) out.push(`${where}: question has ${words(s.question)} words; keep it ≤ 45 or move data into code.`);
         if (words(s.explain) > 80) out.push(`${where}: explanation has ${words(s.explain)} words; keep it concise and focused on the core mechanism.`);
