@@ -3217,15 +3217,21 @@
     });
     // Display math never wraps: a formula wider than its box runs out of the box's right side (start-aligned) while the
     // box keeps its own size (.fm-main has max-width: 100%), so the overflow and block checks above never see it. Measure
-    // the glyphs themselves against the text area, the card around it and the slide.
+    // the formula's TeX boxes (the children of .katex-html) against the text area, the card around it and the slide.
+    // Not the ink: mhchem hangs an invisible \vphantom{A} past the last subscript, about 40px of nothing at 92px.
     if (s.dataset.type !== "html") {
       s.querySelectorAll(".sl-in .katex-display").forEach((disp) => {
         const kh = disp.querySelector(".katex-html") || disp.querySelector(".katex");
         if (!kh || !disp.offsetWidth) return; // not laid out
-        const rg = doc.createRange();
-        rg.selectNodeContents(kh);
-        const f = rg.getBoundingClientRect();
-        if (!f.width) return;
+        const f = { left: Infinity, right: -Infinity, width: 0 };
+        for (const box of kh.children) {
+          const r = box.getBoundingClientRect();
+          if (!r.width) continue;
+          f.left = Math.min(f.left, r.left);
+          f.right = Math.max(f.right, r.right);
+        }
+        f.width = f.right - f.left;
+        if (!(f.width > 0)) return;
         const d = disp.getBoundingClientRect();
         if (Math.max(d.left - f.left, f.right - d.right) / k <= 4) return;
         const card = disp.closest(FORMULA_BOXES);

@@ -1709,20 +1709,23 @@ try {
       slides: [
         { type: "formula", title: "x", formula: "10 = 1\\cdot 2^3 + 0\\cdot 2^2 + 1\\cdot 2^1 + 0\\cdot 2^0 = 1010_2" },
         { type: "formula", title: "x", formula: "\\begin{aligned} 10 &= 1\\cdot 2^3 + 0\\cdot 2^2 + 1\\cdot 2^1 + 0\\cdot 2^0 \\\\ &= 1010_2 \\end{aligned}" },
+        // Fits its card exactly; mhchem's invisible \vphantom{A} after "O2" hangs ~40px past it and must not count.
+        { type: "formula", title: "x", formula: "\\ce{6CO2 + 6H2O -> C6H12O6 + 6O2}" },
       ],
     },
     dir: FM_DIR,
   });
   r = await call("aurora_audit", { dir: FM_DIR });
   const fmText = textOf(r);
-  const fm1 = fmText.split(/\n(?=- slide )/).find((b) => b.startsWith("- slide 1 ")) ?? "";
-  const fm2 = fmText.split(/\n(?=- slide )/).find((b) => b.startsWith("- slide 2 ")) ?? "";
+  const fmSlide = (n) => fmText.split(/\n(?=- slide )/).find((b) => b.startsWith(`- slide ${n} `)) ?? "";
+  const fm1 = fmSlide(1);
   ok(
     "audit: a formula wider than its card is an ERROR that names the slide edge and the aligned fix",
     !r.isError && /ERROR The formula is \d+px wide but its card fits \d+px: its end is cut off \d+px past the slide edge\. Split it over lines with \\begin\{aligned\}/.test(fm1),
     fm1.split("\n")[1],
   );
-  ok("audit: the same formula split with aligned fits its card", /Layout audit: 2 slides, 1 error\(s\)/.test(fmText) && !fm2.includes("formula"), fm2.split("\n")[1] ?? fmText.split("\n")[0]);
+  ok("audit: the same formula split with aligned fits its card", /Layout audit: 3 slides, 1 error\(s\), 0 warning\(s\)/.test(fmText) && !fmSlide(2).includes("formula"), fmSlide(2).split("\n")[1] ?? fmText.split("\n")[0]);
+  ok("audit: an mhchem formula that fits is not flagged for its invisible phantom", !fmSlide(3).includes("formula"), fmSlide(3).split("\n")[1] ?? fmText.split("\n")[0]);
 } catch (e) {
   failed++;
   console.log(`FAIL unexpected: ${e?.stack ?? e}`);
