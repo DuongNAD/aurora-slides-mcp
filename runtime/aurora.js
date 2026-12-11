@@ -3131,6 +3131,8 @@
   /* ───────────── QA: audit ───────────── */
   const TEXTY = "h1,h2,h3,p,li,blockquote,figcaption,dt,dd,td,th,.it-text,.it-detail,.card-t,.card-p,.st-label,.cy-title,.cy-text,.qz-text,.fc-term,.fc-ans,.srs-term,.srs-ans,.srs-eb,.srs-hook,.srs-origin,.hs-label,.hs-text,.tl-title,.tl-text,.pr-title,.pr-text,.cmp-t,.lead,.eyebrow";
   const BLOCKS = "h1,h2,h3,p,li,blockquote,.card,.cmp-col,.window,.media,table,.st,.tl-ev,.pr-item,.cy-label,.cy-badge,.qz-opt,.fcard,.srs-card,.hs-img,.hs-item,.ag-item,.sm-score,.dn-ring,.dn-legend,.chart-svg,.hbars,.fm-main,.fm-legend,.vd-frame,.df-rel";
+  // Boxes with a visible edge that a display formula can run out of (nearest one wins).
+  const FORMULA_BOXES = ".fm-main, .nb-page, .card, .cmp-col, .fcard, .srs-card, .pr-item, .qz-opt";
   function rectIn(el, base, k) {
     const r = el.getBoundingClientRect();
     return { l: (r.left - base.left) / k, t: (r.top - base.top) / k, r: (r.right - base.left) / k, b: (r.bottom - base.top) / k, w: r.width / k, h: r.height / k };
@@ -3213,6 +3215,32 @@
         }
       }
     });
+    // Display math never wraps: a formula wider than its box runs out of the box's right side (start-aligned) while the
+    // box keeps its own size (.fm-main has max-width: 100%), so the overflow and block checks above never see it. Measure
+    // the glyphs themselves against the text area, the card around it and the slide.
+    if (s.dataset.type !== "html") {
+      s.querySelectorAll(".sl-in .katex-display").forEach((disp) => {
+        const kh = disp.querySelector(".katex-html") || disp.querySelector(".katex");
+        if (!kh || !disp.offsetWidth) return; // not laid out
+        const rg = doc.createRange();
+        rg.selectNodeContents(kh);
+        const f = rg.getBoundingClientRect();
+        if (!f.width) return;
+        const d = disp.getBoundingClientRect();
+        if (Math.max(d.left - f.left, f.right - d.right) / k <= 4) return;
+        const card = disp.closest(FORMULA_BOXES);
+        const c = card ? card.getBoundingClientRect() : d;
+        const pastCard = Math.max(c.left - f.left, f.right - c.right) / k;
+        const pastSlide = Math.max(base.left - f.left, f.right - base.right) / k;
+        const what = disp.closest(".fm-main") ? "The formula" : disp.closest(".k-formula") ? "A notebook formula" : "A display formula";
+        const where = !card ? "its column" : card.matches(".fm-main") ? "its card" : card.matches(".nb-page") ? "the notebook line" : "its box";
+        const size = what + " is " + Math.round(f.width / k) + "px wide but " + where + " fits " + Math.round(d.width / k) + "px";
+        const fix = " Split it over lines with \\begin{aligned} … \\end{aligned} (\\\\ between lines, & before the = signs to line them up) or shorten it.";
+        if (pastSlide > 4) issues.push({ level: "error", msg: size + ": its end is cut off " + Math.round(pastSlide) + "px past the slide edge." + fix });
+        else if (card && pastCard > 4) issues.push({ level: "error", msg: size + ": it runs " + Math.round(pastCard) + "px out of " + where + "." + fix });
+        else issues.push({ level: "warn", msg: size + " and fills the padding of " + where + ", off-centre." + fix });
+      });
+    }
     const labels = Array.from(s.querySelectorAll(".cy-label, .cy-badge"));
     outer: for (let a = 0; a < labels.length; a++) {
       for (let b = a + 1; b < labels.length; b++) {

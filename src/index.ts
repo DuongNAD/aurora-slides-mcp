@@ -518,7 +518,7 @@ async function startMcp(): Promise<void> {
     {
       title: "Audit layout",
       description:
-        "Load the deck in headless Chrome/Edge at 1920×1080 and report overflowing or clipped text, elements outside the slide, overlapping cycle labels, broken images, tiny text, dense slides and console errors, plus content notes.",
+        "Load the deck in headless Chrome/Edge at 1920×1080 and report overflowing or clipped text, formulas wider than their card, elements outside the slide, overlapping cycle labels, broken images, tiny text, dense slides and console errors, plus content notes.",
       inputSchema: { dir: dirArg },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

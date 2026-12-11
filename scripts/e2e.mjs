@@ -1698,6 +1698,31 @@ try {
   ok("lint: branching Python gets no path note (Mira traces it)", pl.valid && !pl.text.includes("own path"));
   pl = await pathLint([{ type: "quiz", question: "In ra gì?", options: ["401", "200"], answer: 0, explanation: "Không có Bearer.", code: { file: "Gate.java", lines: "10" } }]);
   ok("lint: a quiz whose code calls a hidden function of the same file is flagged", pl.valid && /quiz code calls `check\(\)`[^\n]*"lines": "2-7"/.test(pl.text));
+
+  // Check 12: a display formula wider than its card is caught. The card keeps max-width: 100%, so only its glyphs ran past
+  // the slide edge and the audit said "0 error(s)" (Quantum Computing lesson 0, 2026-12-11).
+  const FM_DIR = join(base, "e2e", "formula_fit_deck");
+  r = await call("aurora_create_deck", {
+    deck: {
+      title: "Formula fit",
+      theme: "paper",
+      slides: [
+        { type: "formula", title: "x", formula: "10 = 1\\cdot 2^3 + 0\\cdot 2^2 + 1\\cdot 2^1 + 0\\cdot 2^0 = 1010_2" },
+        { type: "formula", title: "x", formula: "\\begin{aligned} 10 &= 1\\cdot 2^3 + 0\\cdot 2^2 + 1\\cdot 2^1 + 0\\cdot 2^0 \\\\ &= 1010_2 \\end{aligned}" },
+      ],
+    },
+    dir: FM_DIR,
+  });
+  r = await call("aurora_audit", { dir: FM_DIR });
+  const fmText = textOf(r);
+  const fm1 = fmText.split(/\n(?=- slide )/).find((b) => b.startsWith("- slide 1 ")) ?? "";
+  const fm2 = fmText.split(/\n(?=- slide )/).find((b) => b.startsWith("- slide 2 ")) ?? "";
+  ok(
+    "audit: a formula wider than its card is an ERROR that names the slide edge and the aligned fix",
+    !r.isError && /ERROR The formula is \d+px wide but its card fits \d+px: its end is cut off \d+px past the slide edge\. Split it over lines with \\begin\{aligned\}/.test(fm1),
+    fm1.split("\n")[1],
+  );
+  ok("audit: the same formula split with aligned fits its card", /Layout audit: 2 slides, 1 error\(s\)/.test(fmText) && !fm2.includes("formula"), fm2.split("\n")[1] ?? fmText.split("\n")[0]);
 } catch (e) {
   failed++;
   console.log(`FAIL unexpected: ${e?.stack ?? e}`);

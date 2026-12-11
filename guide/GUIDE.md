@@ -54,7 +54,7 @@ Golden rules:
 5. Build: `aurora_create_deck {"deck": {…}, "dir": "slides/quang-hop"}`. Fix any validation errors it lists and call again.
    If it lists "Pictures for you to make", make each one and add it with `aurora_add_image {"dir": …, "path": …, "for": "<id>"}`.
 6. Look: `aurora_screenshot {"dir": …}` returns a contact sheet of every slide; then request up to 6 slides at full size for anything that looks off.
-7. Check: `aurora_audit {"dir": …}` reports overflow, clipped text, elements outside the slide, broken images, tiny text and console errors. Fix every ERROR.
+7. Check: `aurora_audit {"dir": …}` reports overflow, clipped text, formulas wider than their card, elements outside the slide, broken images, tiny text and console errors. Fix every ERROR.
 8. Refine with `aurora_edit_deck` (replace/insert/delete/move/update ops). Do not resend the whole deck for small changes.
 9. Show the learner: `aurora_preview {"dir": …, "open": true}` serves the deck with live reload; every later edit refreshes the open page in place.
 10. Optional: `aurora_export_pdf` for a printable copy (one slide per page, all builds visible).
@@ -391,6 +391,7 @@ Before you report a deck as done:
    - "A formula could not be parsed" → check LaTeX: one backslash per command, written `\\text` in JSON.
    - "A notebook formula is taller than its row" → split or shorten the formula so it does not overlap adjacent lines.
    - "A notebook formula takes N ruled lines" / "shrunk to N%" → split or shorten wide/tall notebook formulas.
+   - "The formula is N px wide but its card fits M px" → display math never wraps: split it over lines with `\begin{aligned} … \end{aligned}` (`\\ ` between lines, `&` before each `=` to line them up) or shorten it.
 4. Content notes from the build (pedagogy, rhythm, word counts) are advice: follow them unless you have a reason not to.
 5. Tell the learner how to study with it: → / Space next, ← back, N notes, O overview, F fullscreen, T timer on exercises, 1–6 answers quizzes.
 
