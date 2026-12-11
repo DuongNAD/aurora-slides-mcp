@@ -270,13 +270,14 @@ export const CATALOG: Record<SlideType, CatalogEntry> = {
     example: {
       type: "formula",
       title: "Phương trình tổng quát",
-      formula: "\\ce{6CO2 + 6H2O ->[\\text{ánh sáng}] C6H12O6 + 6O2}",
+      // One line at 92px only fits without a label over the arrow; the condition goes in the text.
+      formula: "\\ce{6CO2 + 6H2O -> C6H12O6 + 6O2}",
       legend: [
         { symbol: "\\ce{CO2}", meaning: "Khí cacbonic" },
         { symbol: "\\ce{C6H12O6}", meaning: "Glucose" },
         { symbol: "\\ce{O2}", meaning: "Oxy, sản phẩm phụ" },
       ],
-      text: "Sáu phân tử CO₂ và sáu phân tử nước tạo ra một phân tử đường.",
+      text: "Nhờ ánh sáng, sáu phân tử CO₂ và sáu phân tử nước tạo ra một phân tử đường.",
     },
   },
   definition: {
